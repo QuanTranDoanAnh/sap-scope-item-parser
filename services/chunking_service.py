@@ -106,16 +106,16 @@ def build_scope_item_chunks(item: ScopeItem) -> list[ScopeItemChunk]:
     )
 
     # Raw document chunks. This is important for fuzzy requirement matching.
-    for doc in item.documents:
-        if not doc.raw_text:
-            continue
+    # for doc in item.documents:
+    #     if not doc.raw_text:
+    #         continue
 
-        add_chunk(
-            chunk_type=f"DOCUMENT_{doc.document_type.value}",
-            text=doc.raw_text,
-            source_file_name=doc.file_name,
-            document_type=doc.document_type.value,
-        )
+    #     add_chunk(
+    #         chunk_type=f"DOCUMENT_{doc.document_type.value}",
+    #         text=doc.raw_text,
+    #         source_file_name=doc.file_name,
+    #         document_type=doc.document_type.value,
+    #     )
 
     return chunks
 

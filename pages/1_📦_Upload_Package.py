@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 import pandas as pd
-
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from models.document import ParsedDocument
 from repositories.in_memory_repository import (
     init_repository,
@@ -38,6 +38,15 @@ save_to_supabase = st.checkbox(
     value=False,
     help="Enable this only after Supabase configuration is ready.",
 )
+
+max_workers = st.slider(
+    "Parser workers",
+    min_value=1,
+    max_value=12,
+    value=6,
+    help="Use 4–8 workers for large DOCX packages.",
+)
+
 
 UPLOAD_DIR = Path("data/uploads")
 EXTRACT_DIR = Path("data/extracted")
@@ -83,10 +92,25 @@ if uploaded_file:
         documents: list[ParsedDocument] = []
 
         progress = st.progress(0)
+        status = st.empty()
 
-        for index, path in enumerate(extracted_files):
-            documents.append(parse_document(path))
-            progress.progress((index + 1) / len(extracted_files))
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            future_to_path = {
+                executor.submit(parse_document, path): path for path in extracted_files
+            }
+
+            total = len(future_to_path)
+
+            for index, future in enumerate(as_completed(future_to_path)):
+                path = future_to_path[future]
+
+                try:
+                    documents.append(future.result())
+                except Exception as exc:
+                    st.warning(f"Failed to parse {path.name}: {exc}")
+
+                progress.progress((index + 1) / total)
+                status.write(f"Parsed {index + 1}/{total}: {path.name}")
 
         scope_items = build_scope_items(documents)
 

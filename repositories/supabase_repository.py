@@ -257,3 +257,194 @@ class SupabaseRepository:
         )
 
         return result.data or []
+
+    def _insert_in_batches(
+        self,
+        table: str,
+        rows: list[dict],
+        batch_size: int = 500,
+    ) -> None:
+        if not rows:
+            return
+
+        for start in range(0, len(rows), batch_size):
+            batch = rows[start : start + batch_size]
+            self.client.table(table).insert(batch).execute()
+
+    def _fetch_scope_item_uuid_map(self) -> dict[tuple[str, str, str], str]:
+        result = (
+            self.client.table("scope_items")
+            .select("id, scope_item_code, country, release_version")
+            .execute()
+        )
+
+        rows = result.data or []
+
+        return {
+            (
+                row["scope_item_code"],
+                row.get("country") or "",
+                row.get("release_version") or "",
+            ): row["id"]
+            for row in rows
+        }
+
+    def save_scope_item_knowledge_base_bulk(
+        self,
+        scope_items: list[ScopeItem],
+        package_name: str = "bulk_streamlit_import",
+        source_file_name: str | None = None,
+        include_raw_text: bool = False,
+    ) -> str:
+        total_documents = sum(len(item.documents) for item in scope_items)
+
+        package_id = self.create_uploaded_package(
+            package_name=package_name,
+            source_file_name=source_file_name,
+            total_documents=total_documents,
+            total_scope_items=len(scope_items),
+        )
+
+        scope_item_rows = []
+
+        for item in scope_items:
+            scope_item_rows.append(
+                {
+                    "scope_item_code": item.scope_item_id,
+                    "title": item.title,
+                    "release_version": item.release_version or "",
+                    "country": item.country or "",
+                    "language": item.language or "",
+                    "purpose": item.purpose,
+                    "accounting_impact": item.accounting_impact,
+                    "confidence": item.confidence,
+                    "source_package_id": package_id,
+                }
+            )
+
+        self.client.table("scope_items").upsert(
+            scope_item_rows,
+            on_conflict="scope_item_code,country,release_version",
+        ).execute()
+
+        scope_item_uuid_map = self._fetch_scope_item_uuid_map()
+
+        document_rows = []
+        role_rows = []
+        master_data_rows = []
+        process_step_rows = []
+        app_rows = []
+        setup_rows = []
+        dependency_rows = []
+        integration_rows = []
+
+        for item in scope_items:
+            key = (
+                item.scope_item_id,
+                item.country or "",
+                item.release_version or "",
+            )
+
+            scope_item_uuid = scope_item_uuid_map.get(key)
+
+            if not scope_item_uuid:
+                continue
+
+            for doc in item.documents:
+                document_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "source_package_id": package_id,
+                        "file_name": doc.file_name,
+                        "file_path": doc.file_path,
+                        "file_extension": doc.file_extension,
+                        "document_type": doc.document_type.value,
+                        "scope_item_code": doc.scope_item_id,
+                        "release_version": doc.release_version or "",
+                        "language": doc.language or "",
+                        "country": doc.country or "",
+                        "raw_text": doc.raw_text if include_raw_text else None,
+                        "text_length": doc.text_length,
+                        "extraction_status": doc.extraction_status,
+                        "extraction_error": doc.extraction_error,
+                    }
+                )
+
+            for role in item.roles:
+                role_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "role_name": role,
+                    }
+                )
+
+            for master_data in item.master_data:
+                master_data_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "master_data_name": master_data,
+                    }
+                )
+
+            for index, step in enumerate(item.process_steps):
+                process_step_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "step_name": step,
+                        "sequence_no": index + 1,
+                    }
+                )
+
+            for app in item.apps:
+                app_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "app_name": app,
+                    }
+                )
+
+            for index, activity in enumerate(item.setup_activities):
+                setup_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "activity_name": activity,
+                        "sequence_no": index + 1,
+                    }
+                )
+
+            for dependency in item.dependencies:
+                dependency_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "dependency_code": dependency,
+                    }
+                )
+
+            for signal in item.integration_signals:
+                integration_rows.append(
+                    {
+                        "scope_item_id": scope_item_uuid,
+                        "signal_name": signal,
+                    }
+                )
+
+        self._insert_in_batches("documents", document_rows, batch_size=300)
+        self._insert_in_batches("scope_item_roles", role_rows, batch_size=500)
+        self._insert_in_batches(
+            "scope_item_master_data", master_data_rows, batch_size=500
+        )
+        self._insert_in_batches(
+            "scope_item_process_steps", process_step_rows, batch_size=500
+        )
+        self._insert_in_batches("scope_item_apps", app_rows, batch_size=500)
+        self._insert_in_batches(
+            "scope_item_setup_activities", setup_rows, batch_size=500
+        )
+        self._insert_in_batches(
+            "scope_item_dependencies", dependency_rows, batch_size=500
+        )
+        self._insert_in_batches(
+            "scope_item_integration_signals", integration_rows, batch_size=500
+        )
+
+        return package_id

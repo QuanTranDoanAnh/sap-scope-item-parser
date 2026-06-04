@@ -48,20 +48,30 @@ source_file_name = st.text_input(
 if not scope_items:
     st.warning("No local Scope Items found. Please upload and parse a package first.")
 else:
-    if st.button("Save to Supabase", type="primary"):
+    include_raw_text = st.checkbox(
+        "Include full raw text in Supabase documents table",
+        value=False,
+        help="For large packages, keep this unchecked. Raw text makes saving much slower.",
+    )
+
+    if st.button("Save to Supabase in Bulk", type="primary"):
         try:
             repo = SupabaseRepository()
 
-            package_id = repo.save_scope_item_knowledge_base(
-                scope_items=scope_items,
-                package_name=package_name,
-                source_file_name=source_file_name or None,
+            with st.spinner("Bulk saving knowledge base to Supabase..."):
+                package_id = repo.save_scope_item_knowledge_base_bulk(
+                    scope_items=scope_items,
+                    package_name=package_name,
+                    source_file_name=source_file_name or None,
+                    include_raw_text=include_raw_text,
+                )
+
+            st.success(
+                f"Bulk saved knowledge base to Supabase. Package ID: {package_id}"
             )
 
-            st.success(f"Saved knowledge base to Supabase. Package ID: {package_id}")
-
         except Exception as exc:
-            st.error("Failed to save to Supabase.")
+            st.error("Failed to bulk save to Supabase.")
             st.exception(exc)
 
 st.divider()
