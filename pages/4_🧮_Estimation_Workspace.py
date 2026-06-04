@@ -23,24 +23,31 @@ def estimate_scope_item(item) -> dict:
     master_data_count = len(item.master_data)
     app_count = len(item.apps)
     setup_count = len(item.setup_activities)
+    dependency_count = len(item.dependencies)
+    integration_count = len(item.integration_signals)
 
     complexity_score = (
-        min(step_count, 10) * 0.8
-        + min(role_count, 8) * 0.7
-        + min(master_data_count, 8) * 0.6
-        + min(app_count, 8) * 0.4
-        + min(setup_count, 10) * 1.0
+        min(step_count, 20) * 0.6
+        + min(role_count, 10) * 0.8
+        + min(master_data_count, 15) * 0.5
+        + min(app_count, 12) * 0.4
+        + min(setup_count, 20) * 0.9
+        + min(dependency_count, 10) * 0.7
+        + min(integration_count, 8) * 1.2
     )
 
-    if complexity_score < 8:
+    if item.accounting_impact:
+        complexity_score += 3
+
+    if complexity_score < 10:
         complexity = "Simple"
         low, high = 8, 15
-    elif complexity_score < 16:
+    elif complexity_score < 22:
         complexity = "Medium"
-        low, high = 16, 30
+        low, high = 16, 35
     else:
         complexity = "Complex"
-        low, high = 31, 55
+        low, high = 36, 65
 
     return {
         "Scope Item ID": item.scope_item_id,
@@ -50,6 +57,9 @@ def estimate_scope_item(item) -> dict:
         "Master Data": master_data_count,
         "Apps": app_count,
         "Setup Activities": setup_count,
+        "Dependencies": dependency_count,
+        "Integration Signals": integration_count,
+        "Accounting Impact": item.accounting_impact,
         "Complexity Score": round(complexity_score, 2),
         "Complexity": complexity,
         "Effort Low": low,
@@ -58,10 +68,18 @@ def estimate_scope_item(item) -> dict:
 
 
 estimates = [estimate_scope_item(item) for item in scope_items]
+
 df = pd.DataFrame(estimates)
 
-st.dataframe(df, use_container_width=True)
+st.subheader("Scope Item Effort Estimation")
+
+st.dataframe(
+    df,
+    width="stretch",
+    hide_index=True,
+)
 
 st.caption(
-    "This is a first heuristic estimator. Later it should be calibrated with setup instructions, migration objects, integration dependencies, and historical actuals."
+    "This is a first heuristic estimator. Later it should be calibrated with setup instructions, "
+    "migration objects, integration dependencies, and historical actual project effort."
 )

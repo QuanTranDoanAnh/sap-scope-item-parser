@@ -9,6 +9,10 @@ from repositories.in_memory_repository import (
     save_documents,
     save_scope_items,
 )
+from repositories.local_json_repository import (
+    save_scope_items_to_json,
+    save_documents_to_json,
+)
 from services.zip_service import save_uploaded_zip, extract_zip
 from services.filename_parser import parse_sap_filename
 from services.docx_parser import extract_docx_text
@@ -82,6 +86,9 @@ if uploaded_file:
         save_documents(documents)
         save_scope_items(scope_items)
 
+        save_documents_to_json(documents)
+        save_scope_items_to_json(scope_items)
+
         st.success(
             f"Parsed {len(documents)} documents into {len(scope_items)} Scope Items."
         )
@@ -103,4 +110,4 @@ if uploaded_file:
             ]
         )
 
-        st.dataframe(df, use_container_width=True)
+        st.dataframe(df, width="stretch")

@@ -63,7 +63,7 @@ if st.button("Match Requirements", type="primary"):
     df = pd.DataFrame(results)
 
     st.subheader("Recommended Scope Items")
-    st.dataframe(df, use_container_width=True)
+    st.dataframe(df, width="stretch")
 
     top = results[0]
     st.info(
