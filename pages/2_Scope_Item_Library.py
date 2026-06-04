@@ -30,6 +30,9 @@ df = pd.DataFrame(
             "Process Steps": len(item.process_steps),
             "Apps": len(item.apps),
             "Confidence": item.confidence,
+            "Dependencies": len(item.dependencies),
+            "Integration Signals": len(item.integration_signals),
+            "Accounting Impact": item.accounting_impact,
         }
         for item in scope_items
     ]
@@ -90,6 +93,17 @@ with tab_entities:
 
     st.markdown("### Setup Activities")
     st.write(selected_item.setup_activities or "No setup activities extracted yet.")
+
+    st.markdown("### Dependencies")
+    st.write(selected_item.dependencies or "No dependencies extracted yet.")
+
+    st.markdown("### Integration Signals")
+    st.write(
+        selected_item.integration_signals or "No integration signals extracted yet."
+    )
+
+    st.markdown("### Accounting Impact")
+    st.write("Yes" if selected_item.accounting_impact else "No")
 
 with tab_raw:
     for doc in selected_item.documents:
