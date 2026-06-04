@@ -32,6 +32,13 @@ uploaded_file = st.file_uploader(
     type=["zip"],
 )
 
+# ✅ Put the checkbox here
+save_to_supabase = st.checkbox(
+    "Also save parsed results to Supabase",
+    value=False,
+    help="Enable this only after Supabase configuration is ready.",
+)
+
 UPLOAD_DIR = Path("data/uploads")
 EXTRACT_DIR = Path("data/extracted")
 
@@ -92,6 +99,25 @@ if uploaded_file:
         st.success(
             f"Parsed {len(documents)} documents into {len(scope_items)} Scope Items."
         )
+
+        # ✅ Save to Supabase only if checkbox is enabled
+        if save_to_supabase:
+            try:
+                from repositories.supabase_repository import SupabaseRepository
+
+                with st.spinner("Saving parsed knowledge base to Supabase..."):
+                    repo = SupabaseRepository()
+                    package_id = repo.save_scope_item_knowledge_base(
+                        scope_items=scope_items,
+                        package_name=uploaded_file.name,
+                        source_file_name=uploaded_file.name,
+                    )
+
+                st.success(f"Saved to Supabase. Package ID: {package_id}")
+
+            except Exception as exc:
+                st.error("Parsed locally, but failed to save to Supabase.")
+                st.exception(exc)
 
         df = pd.DataFrame(
             [
