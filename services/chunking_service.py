@@ -64,7 +64,16 @@ def build_scope_item_chunks(item: ScopeItem) -> list[ScopeItemChunk]:
         if not text or not text.strip():
             return
 
-        split_chunks = split_text_into_chunks(text)
+        # Add scope metadata into every chunk.
+        enriched_text = (
+            f"Scope Item ID: {item.scope_item_id}\n"
+            f"Title: {item.title or ''}\n"
+            f"Country: {item.country or ''}\n"
+            f"Release: {item.release_version or ''}\n\n"
+            f"{text}"
+        )
+
+        split_chunks = split_text_into_chunks(enriched_text)
 
         for idx, chunk_text in enumerate(split_chunks):
             chunks.append(
@@ -83,6 +92,11 @@ def build_scope_item_chunks(item: ScopeItem) -> list[ScopeItemChunk]:
                     },
                 )
             )
+
+    add_chunk(
+        "SCOPE_SUMMARY",
+        build_scope_summary_text(item),
+    )
 
     if item.purpose:
         add_chunk("PURPOSE", item.purpose)
@@ -105,18 +119,6 @@ def build_scope_item_chunks(item: ScopeItem) -> list[ScopeItemChunk]:
         build_entity_chunk_text("Integration signals", item.integration_signals),
     )
 
-    # Raw document chunks. This is important for fuzzy requirement matching.
-    # for doc in item.documents:
-    #     if not doc.raw_text:
-    #         continue
-
-    #     add_chunk(
-    #         chunk_type=f"DOCUMENT_{doc.document_type.value}",
-    #         text=doc.raw_text,
-    #         source_file_name=doc.file_name,
-    #         document_type=doc.document_type.value,
-    #     )
-
     return chunks
 
 
@@ -127,3 +129,92 @@ def build_chunks_for_scope_items(scope_items: list[ScopeItem]) -> list[ScopeItem
         all_chunks.extend(build_scope_item_chunks(item))
 
     return all_chunks
+
+
+def build_scope_summary_text(item: ScopeItem) -> str:
+    lines = [
+        f"Scope Item ID: {item.scope_item_id}",
+        f"Title: {item.title or ''}",
+        f"Country: {item.country or ''}",
+        f"Release: {item.release_version or ''}",
+        "",
+        "Purpose:",
+        item.purpose or "",
+        "",
+        "Business Roles:",
+        "\n".join(f"- {role}" for role in item.roles[:20]),
+        "",
+        "Master Data:",
+        "\n".join(f"- {md}" for md in item.master_data[:30]),
+        "",
+        "Process Steps:",
+        "\n".join(f"- {step}" for step in item.process_steps[:40]),
+        "",
+        "SAP Apps / Transactions:",
+        "\n".join(f"- {app}" for app in item.apps[:30]),
+        "",
+        "Setup Activities:",
+        "\n".join(f"- {activity}" for activity in item.setup_activities[:30]),
+        "",
+        "Integration Signals:",
+        "\n".join(f"- {signal}" for signal in item.integration_signals[:20]),
+        "",
+        f"Accounting Impact: {'Yes' if item.accounting_impact else 'No'}",
+    ]
+
+    return "\n".join(lines).strip()
+
+
+def calculate_rule_boost(requirement_text: str, candidate: dict) -> float:
+    requirement = requirement_text.lower()
+    title = (candidate.get("Title") or "").lower()
+    evidence = (candidate.get("Best Evidence") or "").lower()
+    combined = title + " " + evidence
+
+    boost = 0.0
+
+    intercompany_terms = [
+        "intercompany",
+        "affiliate",
+        "company code",
+        "another company",
+        "different country",
+        "supplying company",
+        "ordering company",
+    ]
+
+    billing_terms = [
+        "customer invoice",
+        "intercompany invoice",
+        "billing",
+        "ap accounting",
+        "accounts payable",
+        "journal entry",
+    ]
+
+    logistics_terms = [
+        "sales order",
+        "delivery",
+        "goods issue",
+        "ship",
+        "shipping",
+        "outbound delivery",
+    ]
+
+    if (
+        any(term in requirement for term in intercompany_terms)
+        and "intercompany" in combined
+    ):
+        boost += 0.12
+
+    if any(term in requirement for term in billing_terms) and any(
+        term in combined for term in billing_terms
+    ):
+        boost += 0.08
+
+    if any(term in requirement for term in logistics_terms) and any(
+        term in combined for term in logistics_terms
+    ):
+        boost += 0.05
+
+    return min(boost, 0.20)

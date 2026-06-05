@@ -20,11 +20,9 @@ CREATE TABLE IF NOT EXISTS scope_item_chunks (
 CREATE INDEX IF NOT EXISTS idx_scope_item_chunks_scope_item_code ON scope_item_chunks(scope_item_code);
 CREATE INDEX IF NOT EXISTS idx_scope_item_chunks_chunk_type ON scope_item_chunks(chunk_type);
 CREATE INDEX IF NOT EXISTS idx_scope_item_chunks_embedding ON scope_item_chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
-NOTIFY pgrst,
-'reload schema';
 CREATE OR REPLACE FUNCTION match_scope_item_chunks (
         query_embedding vector(1536),
-        match_count int DEFAULT 10
+        match_count int DEFAULT 20
     ) RETURNS TABLE (
         chunk_id UUID,
         scope_item_id UUID,
@@ -37,7 +35,9 @@ CREATE OR REPLACE FUNCTION match_scope_item_chunks (
         source_file_name TEXT,
         document_type TEXT,
         similarity FLOAT
-    ) LANGUAGE SQL STABLE AS $$
+    ) LANGUAGE plpgsql AS $$ BEGIN -- Improve ivfflat recall. Higher probes = slower but better recall.
+    PERFORM set_config('ivfflat.probes', '100', true);
+RETURN QUERY
 SELECT c.id AS chunk_id,
     c.scope_item_id,
     c.scope_item_code,
@@ -53,4 +53,5 @@ FROM scope_item_chunks c
 WHERE c.embedding IS NOT NULL
 ORDER BY c.embedding <=> query_embedding
 LIMIT match_count;
+END;
 $$;
