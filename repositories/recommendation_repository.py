@@ -172,9 +172,36 @@ class RecommendationRepository:
             .execute()
         )
 
-    def make_json_safe(self, value: Any) -> Any:
-        try:
-            json.dumps(value)
-            return value
-        except TypeError:
-            return json.loads(json.dumps(value, default=str))
+    def bulk_update_candidates_review_status(
+        self,
+        session_id: str,
+        candidate_ids: list[str],
+        review_status: str,
+    ) -> None:
+        if not candidate_ids:
+            raise ValueError("No candidate IDs provided for bulk update.")
+
+        (
+            self.client.table("recommendation_candidates")
+            .update({"review_status": review_status})
+            .eq("session_id", session_id)
+            .in_("id", candidate_ids)
+            .execute()
+        )
+
+    def bulk_update_all_candidates_review_status(
+        self,
+        session_id: str,
+        review_status: str,
+        only_pending: bool = False,
+    ) -> None:
+        query = (
+            self.client.table("recommendation_candidates")
+            .update({"review_status": review_status})
+            .eq("session_id", session_id)
+        )
+
+        if only_pending:
+            query = query.eq("review_status", "PENDING")
+
+        query.execute()
