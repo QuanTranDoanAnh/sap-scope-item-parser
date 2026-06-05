@@ -4,6 +4,73 @@ import streamlit as st
 from repositories.recommendation_repository import RecommendationRepository
 
 
+def estimate_candidate_default_effort(candidate: dict) -> dict:
+    """
+    Returns default complexity and effort range for consultant review.
+    Effort unit = consultant-days.
+
+    This is an MVP heuristic. Later it can be replaced by the full
+    session_estimation_service logic.
+    """
+
+    final_score = float(candidate.get("final_score") or 0)
+    semantic_score = float(candidate.get("semantic_score") or 0)
+    lexical_score = float(candidate.get("lexical_score") or 0)
+    graph_score = float(candidate.get("graph_score") or 0)
+
+    title = (candidate.get("title") or "").lower()
+    evidence = (candidate.get("best_evidence") or "").lower()
+    matched_intents = (candidate.get("matched_intents") or "").lower()
+
+    complexity_points = 0
+
+    if final_score >= 0.75:
+        complexity_points += 1
+
+    if semantic_score >= 0.65:
+        complexity_points += 1
+
+    if lexical_score >= 0.70:
+        complexity_points += 1
+
+    if graph_score >= 0.30:
+        complexity_points += 1
+
+    if any(
+        token in f"{title} {evidence} {matched_intents}"
+        for token in [
+            "intercompany",
+            "integration",
+            "idoc",
+            "workflow",
+            "approval",
+            "accounts payable",
+            "accounts receivable",
+            "journal",
+            "billing",
+            "invoice",
+        ]
+    ):
+        complexity_points += 2
+
+    if complexity_points <= 1:
+        complexity = "Simple"
+        effort_mid = 7.0
+    elif complexity_points <= 3:
+        complexity = "Medium"
+        effort_mid = 14.0
+    else:
+        complexity = "Complex"
+        effort_mid = 22.0
+
+    return {
+        "complexity": complexity,
+        "effort_low": round(effort_mid * 0.8, 1),
+        "effort_high": round(effort_mid * 1.2, 1),
+        "effort_mid": effort_mid,
+    }
+
+
 st.set_page_config(
     page_title="Review Workspace",
     page_icon="🧑‍💼",
@@ -165,24 +232,69 @@ with tab_review:
         ),
     )
 
+    # complexity_override = st.selectbox(
+    #     "Complexity override",
+    #     options=["", "Simple", "Medium", "Complex"],
+    #     index=0,
+    # )
+
+    # effort_low_override = st.number_input(
+    #     "Effort low override",
+    #     min_value=0.0,
+    #     value=float(candidate.get("effort_low_override") or 0.0),
+    #     step=1.0,
+    # )
+
+    # effort_high_override = st.number_input(
+    #     "Effort high override",
+    #     min_value=0.0,
+    #     value=float(candidate.get("effort_high_override") or 0.0),
+    #     step=1.0,
+    # )
+
+    default_estimate = estimate_candidate_default_effort(candidate)
+
+    existing_complexity = candidate.get("complexity_override")
+    default_complexity = existing_complexity or default_estimate["complexity"]
+
+    complexity_options = ["Simple", "Medium", "Complex"]
+
     complexity_override = st.selectbox(
-        "Complexity override",
-        options=["", "Simple", "Medium", "Complex"],
-        index=0,
+        "Complexity",
+        options=complexity_options,
+        index=complexity_options.index(default_complexity)
+        if default_complexity in complexity_options
+        else 1,
+        help="Defaulted by the app. Consultant can adjust it.",
+    )
+
+    default_effort_low = float(
+        candidate.get("effort_low_override") or default_estimate["effort_low"]
+    )
+
+    default_effort_high = float(
+        candidate.get("effort_high_override") or default_estimate["effort_high"]
     )
 
     effort_low_override = st.number_input(
-        "Effort low override",
+        "Effort low estimate",
         min_value=0.0,
-        value=float(candidate.get("effort_low_override") or 0.0),
-        step=1.0,
+        value=default_effort_low,
+        step=0.5,
+        help="Defaulted by the app. Consultant can adjust it.",
     )
 
     effort_high_override = st.number_input(
-        "Effort high override",
+        "Effort high estimate",
         min_value=0.0,
-        value=float(candidate.get("effort_high_override") or 0.0),
-        step=1.0,
+        value=default_effort_high,
+        step=0.5,
+        help="Defaulted by the app. Consultant can adjust it.",
+    )
+
+    st.caption(
+        f"Default estimate: {default_estimate['complexity']} "
+        f"({default_estimate['effort_low']}–{default_estimate['effort_high']} consultant-days)"
     )
 
     consultant_comment = st.text_area(
@@ -211,13 +323,9 @@ with tab_review:
                 consultant_comment=consultant_comment,
                 assumptions=assumptions,
                 exclusions=exclusions,
-                complexity_override=complexity_override or None,
-                effort_low_override=effort_low_override
-                if effort_low_override > 0
-                else None,
-                effort_high_override=effort_high_override
-                if effort_high_override > 0
-                else None,
+                complexity_override=complexity_override,
+                effort_low_override=effort_low_override,
+                effort_high_override=effort_high_override,
             )
 
             st.success("Review decision saved. Refresh the page to see updated status.")
