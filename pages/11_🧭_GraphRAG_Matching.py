@@ -2,6 +2,12 @@ import pandas as pd
 import streamlit as st
 
 from services.graphrag_service import GraphRAGService
+from config.sap_business_intents import (
+    detect_business_intents,
+    collect_lexical_terms,
+    collect_title_terms,
+    debug_intent_scores,
+)
 
 
 st.set_page_config(
@@ -30,6 +36,20 @@ requirement_text = st.text_area(
         "intercompany invoice, and AP accounting document automatically."
     ),
 )
+
+with st.expander("Debug: detected SAP business intents"):
+    if requirement_text.strip():
+        detected = detect_business_intents(requirement_text)
+        st.write("Detected intents:", [rule.intent for rule in detected])
+        st.write("Lexical terms:", collect_lexical_terms(requirement_text))
+        st.write("Title terms:", collect_title_terms(requirement_text))
+        st.dataframe(
+            pd.DataFrame(debug_intent_scores(requirement_text)),
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("Enter requirement text to see detected intents.")
 
 col1, col2, col3 = st.columns(3)
 
@@ -99,6 +119,7 @@ if st.button("Run GraphRAG Matching", type="primary"):
                     "Lexical Score": item.get("Lexical Score", 0),
                     "Graph Score": item.get("Graph Score", 0),
                     "Rule Boost": item.get("Rule Boost", 0),
+                    "Matched Intents": ", ".join(item.get("Matched Intents", [])),
                     "Recall Source": item.get("Recall Source", ""),
                     "Best Chunk Type": item.get("Best Chunk Type", ""),
                     "Source File": item.get("Source File", ""),

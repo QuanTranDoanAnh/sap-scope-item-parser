@@ -1,4 +1,4 @@
-from services.chunking_service import calculate_rule_boost
+from config.sap_business_intents import calculate_intent_rule_boost
 from services.lexical_matching_service import LexicalMatchingService
 from services.semantic_matching_service import SemanticMatchingService
 from services.graph_expansion_service import GraphExpansionService
@@ -198,7 +198,12 @@ class GraphRAGService:
             )
             lexical_score = candidate.get("Lexical Score", 0.0)
 
-            rule_boost = calculate_rule_boost(requirement_text, candidate)
+            rule_boost, matched_intents = calculate_intent_rule_boost(
+                requirement_text=requirement_text,
+                title=candidate.get("Title") or "",
+                evidence=candidate.get("Best Evidence") or "",
+                chunk_type=candidate.get("Best Chunk Type") or "",
+            )
 
             final_score = (
                 semantic_score * 0.60
@@ -208,7 +213,6 @@ class GraphRAGService:
             )
 
             final_score = min(final_score, 1.0)
-            final_score = min(final_score, 1.0)
 
             enriched = {
                 **candidate,
@@ -216,6 +220,7 @@ class GraphRAGService:
                 "Lexical Score": round(lexical_score, 4),
                 "Graph Score": round(graph_score, 4),
                 "Rule Boost": round(rule_boost, 4),
+                "Matched Intents": matched_intents,
                 "Final Score": round(final_score, 4),
                 "Graph Context": expansion,
                 "Related Scope Items": related_scope_items,
