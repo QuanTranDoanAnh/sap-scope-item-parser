@@ -1,7 +1,16 @@
+import json
 from typing import Any
 
 from db.supabase_client import get_supabase_client
 from models.requirement import ExtractedRequirement
+
+
+def make_json_safe(value: Any) -> Any:
+    try:
+        json.dumps(value)
+        return value
+    except TypeError:
+        return json.loads(json.dumps(value, default=str))
 
 
 class RequirementRepository:
@@ -104,6 +113,100 @@ class RequirementRepository:
     def list_requirements(self, extraction_session_id: str) -> list[dict]:
         result = (
             self.client.table("extracted_requirements")
+            .select("*")
+            .eq("extraction_session_id", extraction_session_id)
+            .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []
+
+    def get_extraction_session(self, extraction_session_id: str) -> dict | None:
+        result = (
+            self.client.table("requirement_extraction_sessions")
+            .select("*")
+            .eq("id", extraction_session_id)
+            .single()
+            .execute()
+        )
+
+        return result.data
+
+    def list_confirmed_or_pending_requirements(
+        self,
+        extraction_session_id: str,
+    ) -> list[dict]:
+        result = (
+            self.client.table("extracted_requirements")
+            .select("*")
+            .eq("extraction_session_id", extraction_session_id)
+            .in_("review_status", ["PENDING", "CONFIRMED"])
+            .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []
+
+    def delete_requirement_scope_matches(
+        self,
+        extraction_session_id: str,
+    ) -> None:
+        (
+            self.client.table("requirement_scope_item_matches")
+            .delete()
+            .eq("extraction_session_id", extraction_session_id)
+            .execute()
+        )
+
+    def insert_requirement_scope_matches(
+        self,
+        extraction_session_id: str,
+        matches: list[dict[str, Any]],
+        recommendation_session_id: str | None = None,
+    ) -> None:
+        rows = []
+
+        for match in matches:
+            rows.append(
+                {
+                    "extraction_session_id": extraction_session_id,
+                    "extracted_requirement_id": match.get("extracted_requirement_id"),
+                    "recommendation_session_id": recommendation_session_id,
+                    "requirement_code": match.get("requirement_code"),
+                    "requirement_text": match.get("requirement_text"),
+                    "business_area": match.get("business_area"),
+                    "process_name": match.get("process_name"),
+                    "scope_item_code": match.get("scope_item_code"),
+                    "title": match.get("title"),
+                    "country": match.get("country") or "",
+                    "release_version": match.get("release_version") or "",
+                    "final_score": match.get("final_score"),
+                    "semantic_score": match.get("semantic_score"),
+                    "lexical_score": match.get("lexical_score"),
+                    "graph_score": match.get("graph_score"),
+                    "rule_boost": match.get("rule_boost"),
+                    "recall_source": match.get("recall_source"),
+                    "matched_intents": match.get("matched_intents"),
+                    "best_chunk_type": match.get("best_chunk_type"),
+                    "source_file": match.get("source_file"),
+                    "document_type": match.get("document_type"),
+                    "best_evidence": match.get("best_evidence"),
+                    "graph_context": make_json_safe(match.get("graph_context") or {}),
+                    "related_scope_items": make_json_safe(
+                        match.get("related_scope_items") or []
+                    ),
+                }
+            )
+
+        if rows:
+            self.client.table("requirement_scope_item_matches").insert(rows).execute()
+
+    def list_requirement_scope_matches(
+        self,
+        extraction_session_id: str,
+    ) -> list[dict]:
+        result = (
+            self.client.table("requirement_scope_item_matches")
             .select("*")
             .eq("extraction_session_id", extraction_session_id)
             .order("requirement_code")

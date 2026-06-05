@@ -4,6 +4,14 @@ from typing import Any
 from db.supabase_client import get_supabase_client
 
 
+def make_json_safe(value: Any) -> Any:
+    try:
+        json.dumps(value)
+        return value
+    except TypeError:
+        return json.loads(json.dumps(value, default=str))
+
+
 class RecommendationRepository:
     def __init__(self):
         self.client = get_supabase_client()
@@ -60,6 +68,9 @@ class RecommendationRepository:
                     ),
                     "related_scope_items": self.make_json_safe(
                         item.get("Related Scope Items") or []
+                    ),
+                    "supporting_segments": make_json_safe(
+                        item.get("Supporting Segments") or []
                     ),
                     "review_status": "PENDING",
                 }

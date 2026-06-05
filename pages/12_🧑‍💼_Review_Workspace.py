@@ -185,6 +185,19 @@ with tab_evidence:
     st.markdown("### Best Evidence")
     st.write(candidate.get("best_evidence") or "No evidence available.")
 
+    st.markdown("### Supporting Requirements")
+
+    supporting_segments = candidate.get("supporting_segments") or []
+
+    if supporting_segments:
+        st.dataframe(
+            pd.DataFrame(supporting_segments),
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.write("No supporting requirements captured.")
+
     st.markdown("### Source")
     st.write("Best Chunk Type:", candidate.get("best_chunk_type"))
     st.write("Source File:", candidate.get("source_file"))
