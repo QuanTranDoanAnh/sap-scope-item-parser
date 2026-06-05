@@ -17,6 +17,11 @@ class AppConfig:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
     embedding_dimension: int = int(os.getenv("EMBEDDING_DIMENSION", "1536"))
 
+    neo4j_uri: str | None = os.getenv("NEO4J_URI")
+    neo4j_username: str | None = os.getenv("NEO4J_USERNAME")
+    neo4j_password: str | None = os.getenv("NEO4J_PASSWORD")
+    neo4j_database: str = os.getenv("NEO4J_DATABASE", "neo4j")
+
     app_env: str = os.getenv("APP_ENV", "local")
 
 
