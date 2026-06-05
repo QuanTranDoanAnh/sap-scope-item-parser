@@ -4,6 +4,14 @@ from typing import Any
 from db.supabase_client import get_supabase_client
 
 
+def make_json_safe(value: Any) -> Any:
+    try:
+        json.dumps(value)
+        return value
+    except TypeError:
+        return json.loads(json.dumps(value, default=str))
+
+
 class RecommendationRepository:
     def __init__(self):
         self.client = get_supabase_client()
@@ -55,11 +63,12 @@ class RecommendationRepository:
                     "source_file": item.get("Source File"),
                     "document_type": item.get("Document Type"),
                     "best_evidence": item.get("Best Evidence"),
-                    "graph_context": self.make_json_safe(
-                        item.get("Graph Context") or {}
-                    ),
-                    "related_scope_items": self.make_json_safe(
+                    "graph_context": make_json_safe(item.get("Graph Context") or {}),
+                    "related_scope_items": make_json_safe(
                         item.get("Related Scope Items") or []
+                    ),
+                    "supporting_segments": make_json_safe(
+                        item.get("Supporting Segments") or []
                     ),
                     "review_status": "PENDING",
                 }
@@ -161,9 +170,36 @@ class RecommendationRepository:
             .execute()
         )
 
-    def make_json_safe(self, value: Any) -> Any:
-        try:
-            json.dumps(value)
-            return value
-        except TypeError:
-            return json.loads(json.dumps(value, default=str))
+    def bulk_update_candidates_review_status(
+        self,
+        session_id: str,
+        candidate_ids: list[str],
+        review_status: str,
+    ) -> None:
+        if not candidate_ids:
+            raise ValueError("No candidate IDs provided for bulk update.")
+
+        (
+            self.client.table("recommendation_candidates")
+            .update({"review_status": review_status})
+            .eq("session_id", session_id)
+            .in_("id", candidate_ids)
+            .execute()
+        )
+
+    def bulk_update_all_candidates_review_status(
+        self,
+        session_id: str,
+        review_status: str,
+        only_pending: bool = False,
+    ) -> None:
+        query = (
+            self.client.table("recommendation_candidates")
+            .update({"review_status": review_status})
+            .eq("session_id", session_id)
+        )
+
+        if only_pending:
+            query = query.eq("review_status", "PENDING")
+
+        query.execute()

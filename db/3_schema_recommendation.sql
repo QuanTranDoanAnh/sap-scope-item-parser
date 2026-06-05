@@ -45,3 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_recommendation_candidates_scope_item_code ON reco
 CREATE INDEX IF NOT EXISTS idx_recommendation_candidates_review_status ON recommendation_candidates(review_status);
 NOTIFY pgrst,
 'reload schema';
+ALTER TABLE recommendation_candidates
+ADD COLUMN IF NOT EXISTS supporting_segments JSONB DEFAULT '[]'::jsonb;
+NOTIFY pgrst,
+'reload schema';

@@ -9,7 +9,10 @@ from config.sap_business_intents import (
     debug_intent_scores,
 )
 from repositories.recommendation_repository import RecommendationRepository
-
+from services.requirement_document_parser import extract_text_from_uploaded_requirement
+from services.requirement_segmentation_service import split_requirement_text
+from services.batch_graphrag_service import BatchGraphRAGService
+from services.requirement_segmentation_service import split_requirement_text
 
 st.set_page_config(
     page_title="GraphRAG Matching",
@@ -54,17 +57,74 @@ st.markdown(
 # ---------------------------------------------------------------------
 # Input section
 # ---------------------------------------------------------------------
+input_mode = st.radio(
+    "Requirement input mode",
+    options=["Paste text", "Upload document"],
+    horizontal=True,
+)
+
+uploaded_requirement_file = None
+
+if input_mode == "Upload document":
+    uploaded_requirement_file = st.file_uploader(
+        "Upload RFP / requirement document",
+        type=["txt", "docx", "pdf"],
+    )
+
+    if uploaded_requirement_file:
+        extracted_requirement_text = extract_text_from_uploaded_requirement(
+            uploaded_requirement_file
+        )
+    else:
+        extracted_requirement_text = ""
+else:
+    extracted_requirement_text = ""
 
 requirement_text = st.text_area(
     "Customer requirement / RFP text / workshop note",
-    height=220,
-    placeholder=(
-        "Example: We need intercompany sales where one company sells to the customer, "
-        "another company ships the goods, and the system creates customer invoice, "
-        "intercompany invoice, and AP accounting document automatically."
-    ),
+    value=extracted_requirement_text,
+    height=320,
+    placeholder="Paste or upload customer business process requirements...",
     key="requirement_text_input",
 )
+
+enable_batch_matching = st.checkbox(
+    "Segment long requirement and match by section",
+    value=True,
+    help="Recommended for long RFP or business requirement documents.",
+)
+
+max_final_candidates = st.slider(
+    "Maximum final candidates",
+    min_value=20,
+    max_value=200,
+    value=100,
+    step=10,
+)
+
+with st.expander("Debug: requirement segmentation"):
+    if requirement_text.strip():
+        preview_segments = split_requirement_text(requirement_text)
+
+        st.write(f"Detected segments: {len(preview_segments)}")
+
+        segment_preview_rows = [
+            {
+                "Segment ID": segment.segment_id,
+                "Title": segment.title,
+                "Length": len(segment.text),
+                "Preview": segment.text[:300],
+            }
+            for segment in preview_segments
+        ]
+
+        st.dataframe(
+            pd.DataFrame(segment_preview_rows),
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("Enter or upload requirement text to preview segmentation.")
 
 with st.expander("Debug: detected SAP business intents"):
     if requirement_text.strip():
@@ -119,15 +179,38 @@ if st.button("Run GraphRAG Matching", type="primary"):
     service = None
 
     try:
-        service = GraphRAGService()
+        if enable_batch_matching:
+            segments = split_requirement_text(requirement_text)
 
-        with st.spinner("Running semantic search + graph expansion..."):
-            result = service.match_requirements(
-                requirement_text=requirement_text,
-                semantic_match_count=semantic_match_count,
-                top_scope_items=top_scope_items,
-                generate_explanations=generate_explanations,
-            )
+            if not segments:
+                st.error("Could not split requirement text into usable segments.")
+                st.stop()
+
+            st.info(f"Detected {len(segments)} requirement segments.")
+
+            service = BatchGraphRAGService()
+
+            with st.spinner(
+                "Running batch GraphRAG matching by requirement segment..."
+            ):
+                result = service.match_requirement_segments(
+                    segments=segments,
+                    semantic_match_count=semantic_match_count,
+                    top_scope_items_per_segment=top_scope_items,
+                    max_final_candidates=max_final_candidates,
+                    generate_explanations=generate_explanations,
+                )
+
+        else:
+            service = GraphRAGService()
+
+            with st.spinner("Running semantic search + graph expansion..."):
+                result = service.match_requirements(
+                    requirement_text=requirement_text,
+                    semantic_match_count=semantic_match_count,
+                    top_scope_items=top_scope_items,
+                    generate_explanations=generate_explanations,
+                )
 
         candidates = result.get("candidates", [])
         chunk_matches = result.get("chunk_matches", [])
@@ -182,6 +265,10 @@ if result and candidates:
                 "Country": item.get("Country"),
                 "Release": item.get("Release"),
                 "Final Score": item.get("Final Score"),
+                "Matched Segments": item.get("Matched Segment Count", 1),
+                "Best Segment Score": item.get(
+                    "Best Segment Score", item.get("Final Score")
+                ),
                 "Semantic Score": item.get("Semantic Score", 0),
                 "Lexical Score": item.get("Lexical Score", 0),
                 "Graph Score": item.get("Graph Score", 0),
@@ -266,17 +353,24 @@ if result and candidates:
 
             st.markdown("### Graph Context")
 
-            tab_roles, tab_steps, tab_apps, tab_md, tab_related, tab_explanation = (
-                st.tabs(
-                    [
-                        "Roles",
-                        "Process Steps",
-                        "Apps",
-                        "Master Data",
-                        "Related Scope Items",
-                        "Explanation",
-                    ]
-                )
+            (
+                tab_roles,
+                tab_steps,
+                tab_apps,
+                tab_md,
+                tab_related,
+                tab_segments,
+                tab_explanation,
+            ) = st.tabs(
+                [
+                    "Roles",
+                    "Process Steps",
+                    "Apps",
+                    "Master Data",
+                    "Related Scope Items",
+                    "Supporting Segments",
+                    "Explanation",
+                ]
             )
 
             with tab_roles:
@@ -316,6 +410,18 @@ if result and candidates:
                     )
                 else:
                     st.write("No related scope items found.")
+
+            with tab_segments:
+                supporting_segments = item.get("Supporting Segments") or []
+
+                if supporting_segments:
+                    st.dataframe(
+                        pd.DataFrame(supporting_segments),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.write("No supporting segments captured.")
 
             with tab_explanation:
                 if item.get("Explanation"):

@@ -149,6 +149,100 @@ st.dataframe(
 )
 
 st.divider()
+st.subheader("Bulk Review Actions")
+
+bulk_col1, bulk_col2, bulk_col3, bulk_col4 = st.columns(4)
+
+with bulk_col1:
+    if st.button("Accept All Pending"):
+        try:
+            repo.bulk_update_all_candidates_review_status(
+                session_id=session_id,
+                review_status="ACCEPTED",
+                only_pending=True,
+            )
+            st.success("All pending candidates marked as ACCEPTED. Refreshing...")
+            st.rerun()
+        except Exception as exc:
+            st.error("Failed to accept all pending candidates.")
+            st.exception(exc)
+
+with bulk_col2:
+    if st.button("Mark All Pending as Optional"):
+        try:
+            repo.bulk_update_all_candidates_review_status(
+                session_id=session_id,
+                review_status="OPTIONAL",
+                only_pending=True,
+            )
+            st.success("All pending candidates marked as OPTIONAL. Refreshing...")
+            st.rerun()
+        except Exception as exc:
+            st.error("Failed to mark all pending candidates as optional.")
+            st.exception(exc)
+
+with bulk_col3:
+    if st.button("Reject All Pending"):
+        try:
+            repo.bulk_update_all_candidates_review_status(
+                session_id=session_id,
+                review_status="REJECTED",
+                only_pending=True,
+            )
+            st.success("All pending candidates marked as REJECTED. Refreshing...")
+            st.rerun()
+        except Exception as exc:
+            st.error("Failed to reject all pending candidates.")
+            st.exception(exc)
+
+with bulk_col4:
+    if st.button("Reset All to Pending"):
+        try:
+            repo.bulk_update_all_candidates_review_status(
+                session_id=session_id,
+                review_status="PENDING",
+                only_pending=False,
+            )
+            st.success("All candidates reset to PENDING. Refreshing...")
+            st.rerun()
+        except Exception as exc:
+            st.error("Failed to reset candidates.")
+            st.exception(exc)
+
+st.markdown("### Bulk Accept by Score")
+
+score_threshold = st.slider(
+    "Accept candidates with Final Score greater than or equal to",
+    min_value=0.0,
+    max_value=1.0,
+    value=0.70,
+    step=0.05,
+)
+
+eligible_candidates = [
+    c for c in candidates if float(c.get("final_score") or 0) >= score_threshold
+]
+
+st.write(f"Eligible candidates: {len(eligible_candidates)}")
+
+if st.button("Accept Candidates Above Threshold"):
+    try:
+        candidate_ids = [c["id"] for c in eligible_candidates]
+
+        repo.bulk_update_candidates_review_status(
+            session_id=session_id,
+            candidate_ids=candidate_ids,
+            review_status="ACCEPTED",
+        )
+
+        st.success(f"Accepted {len(candidate_ids)} candidates. Refreshing...")
+        st.rerun()
+
+    except Exception as exc:
+        st.error("Failed to accept candidates above threshold.")
+        st.exception(exc)
+
+st.divider()
 
 st.subheader("Review Candidate")
 
@@ -231,26 +325,6 @@ with tab_review:
             candidate.get("review_status") or "PENDING"
         ),
     )
-
-    # complexity_override = st.selectbox(
-    #     "Complexity override",
-    #     options=["", "Simple", "Medium", "Complex"],
-    #     index=0,
-    # )
-
-    # effort_low_override = st.number_input(
-    #     "Effort low override",
-    #     min_value=0.0,
-    #     value=float(candidate.get("effort_low_override") or 0.0),
-    #     step=1.0,
-    # )
-
-    # effort_high_override = st.number_input(
-    #     "Effort high override",
-    #     min_value=0.0,
-    #     value=float(candidate.get("effort_high_override") or 0.0),
-    #     step=1.0,
-    # )
 
     default_estimate = estimate_candidate_default_effort(candidate)
 
