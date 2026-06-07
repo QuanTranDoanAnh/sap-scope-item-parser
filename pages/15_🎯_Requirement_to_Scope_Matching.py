@@ -5,7 +5,7 @@ from repositories.requirement_repository import RequirementRepository
 from repositories.recommendation_repository import RecommendationRepository
 from repositories.background_job_repository import BackgroundJobRepository
 from services.requirement_scope_matching_service import RequirementScopeMatchingService
-
+from utils.project_context import require_active_project, show_active_project_banner
 
 st.set_page_config(
     page_title="Requirement to Scope Matching",
@@ -14,6 +14,9 @@ st.set_page_config(
 )
 
 st.title("🎯 Requirement-to-Scope Matching")
+
+show_active_project_banner()
+project_id = require_active_project()
 
 if "req_scope_match_result" not in st.session_state:
     st.session_state["req_scope_match_result"] = None
@@ -31,7 +34,10 @@ if "req_scope_selected_extraction_session_id" not in st.session_state:
 requirement_repo = RequirementRepository()
 recommendation_repo = RecommendationRepository()
 
-sessions = requirement_repo.list_extraction_sessions(limit=100)
+sessions = requirement_repo.list_extraction_sessions_by_project(
+    project_id=project_id,
+    limit=100,
+)
 
 if not sessions:
     st.warning(
@@ -155,6 +161,7 @@ if run_mode == "Create background job":
                     "created_by": "",
                 },
                 created_by="",
+                project_id=project_id,
             )
 
             st.success(f"Background job created. Job ID: {job_id}")
@@ -293,6 +300,7 @@ if aggregated_candidates:
                             top_scope_items=max_final_scope_items,
                             candidates=aggregated_candidates,
                             created_by=created_by or None,
+                            project_id=project_id,
                         )
                     )
 

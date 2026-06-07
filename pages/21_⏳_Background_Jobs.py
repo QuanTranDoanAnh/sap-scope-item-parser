@@ -3,6 +3,7 @@ import streamlit as st
 
 from repositories.background_job_repository import BackgroundJobRepository
 from services.background_thread_launcher import start_job_in_background_thread
+from utils.project_context import get_active_project_id, show_active_project_banner
 
 
 def safe_autorefresh(enabled: bool, interval_ms: int = 5000) -> None:
@@ -38,6 +39,9 @@ st.set_page_config(
 
 st.title("⏳ Background Jobs")
 
+show_active_project_banner()
+project_id = get_active_project_id()
+
 auto_refresh = st.checkbox(
     "Auto refresh every 5 seconds",
     value=False,
@@ -46,7 +50,10 @@ auto_refresh = st.checkbox(
 
 repo = BackgroundJobRepository()
 
-jobs = repo.list_jobs(limit=100)
+if project_id:
+    jobs = repo.list_jobs_by_project(project_id=project_id, limit=100)
+else:
+    jobs = repo.list_jobs(limit=100)
 
 if not jobs:
     st.info("No background jobs found.")

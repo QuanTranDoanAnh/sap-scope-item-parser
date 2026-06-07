@@ -11,7 +11,7 @@ from services.requirement_fit_gap_service import (
     classify_fit_gap_for_coverage_rows,
     summarize_fit_gap,
 )
-
+from utils.project_context import require_active_project, show_active_project_banner
 
 st.set_page_config(
     page_title="Fit-Gap Assessment",
@@ -20,6 +20,9 @@ st.set_page_config(
 )
 
 st.title("🧭 Fit-to-Standard / Fit-Gap Assessment")
+
+show_active_project_banner()
+project_id = require_active_project()
 
 repo = RequirementRepository()
 rule_repo = RuleRepository()
@@ -33,7 +36,7 @@ keyword_rules = rule_repo.get_keywords_by_category(
     active_rule_set["id"] if active_rule_set else None
 )
 
-sessions = repo.list_extraction_sessions(limit=100)
+sessions = repo.list_extraction_sessions_by_project(project_id=project_id, limit=100)
 
 if not sessions:
     st.warning("No requirement extraction sessions found.")

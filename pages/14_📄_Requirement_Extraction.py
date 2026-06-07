@@ -7,7 +7,7 @@ from services.requirement_extraction_service import (
     extract_requirements_deterministic,
     LLMRequirementExtractionService,
 )
-
+from utils.project_context import require_active_project, show_active_project_banner
 
 st.set_page_config(
     page_title="Requirement Extraction",
@@ -16,6 +16,9 @@ st.set_page_config(
 )
 
 st.title("📄 Requirement Extraction Workbench")
+
+show_active_project_banner()
+project_id = require_active_project()
 
 if "extracted_rfp_text" not in st.session_state:
     st.session_state["extracted_rfp_text"] = ""
@@ -176,6 +179,7 @@ if requirements_preview:
                 extraction_method=extraction_method,
                 requirements=requirements,
                 created_by=created_by or None,
+                project_id=project_id,
             )
 
             st.success(

@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.recommendation_repository import RecommendationRepository
+from utils.project_context import require_active_project, show_active_project_banner
 
 
 def estimate_candidate_default_effort(candidate: dict) -> dict:
@@ -79,9 +80,12 @@ st.set_page_config(
 
 st.title("🧑‍💼 Consultant Review Workspace")
 
+show_active_project_banner()
+project_id = require_active_project()
+
 repo = RecommendationRepository()
 
-sessions = repo.list_sessions(limit=100)
+sessions = repo.list_sessions_by_project(project_id=project_id, limit=100)
 
 if not sessions:
     st.warning(

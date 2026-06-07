@@ -56,7 +56,7 @@ class BackgroundJobRunner:
             or "Background Requirement-to-Scope Matching"
         )
         created_by = payload.get("created_by")
-
+        project_id = payload.get("project_id") or job.get("project_id")
         semantic_match_count = int(payload.get("semantic_match_count") or 30)
         top_scope_items_per_requirement = int(
             payload.get("top_scope_items_per_requirement") or 10
@@ -139,6 +139,7 @@ class BackgroundJobRunner:
                 top_scope_items=max_final_scope_items,
                 candidates=aggregated_candidates,
                 created_by=created_by,
+                project_id=project_id,
             )
         )
 

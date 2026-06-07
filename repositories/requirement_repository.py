@@ -25,6 +25,7 @@ class RequirementRepository:
         raw_text: str,
         extraction_method: str,
         created_by: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         payload = {
             "session_name": session_name,
@@ -33,6 +34,7 @@ class RequirementRepository:
             "raw_text": raw_text,
             "extraction_method": extraction_method,
             "created_by": created_by,
+            "project_id": project_id,
         }
 
         result = (
@@ -82,6 +84,7 @@ class RequirementRepository:
         extraction_method: str,
         requirements: list[ExtractedRequirement],
         created_by: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         session_id = self.create_extraction_session(
             session_name=session_name,
@@ -90,6 +93,7 @@ class RequirementRepository:
             raw_text=raw_text,
             extraction_method=extraction_method,
             created_by=created_by,
+            project_id=project_id,
         )
 
         self.insert_extracted_requirements(
@@ -362,6 +366,22 @@ class RequirementRepository:
             .select("*")
             .eq("extraction_session_id", extraction_session_id)
             .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []
+
+    def list_extraction_sessions_by_project(
+        self,
+        project_id: str,
+        limit: int = 100,
+    ) -> list[dict]:
+        result = (
+            self.client.table("requirement_extraction_sessions")
+            .select("*")
+            .eq("project_id", project_id)
+            .order("created_at", desc=True)
+            .limit(limit)
             .execute()
         )
 

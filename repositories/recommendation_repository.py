@@ -23,6 +23,7 @@ class RecommendationRepository:
         semantic_match_count: int,
         top_scope_items: int,
         created_by: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         payload = {
             "session_name": session_name,
@@ -30,6 +31,7 @@ class RecommendationRepository:
             "semantic_match_count": semantic_match_count,
             "top_scope_items": top_scope_items,
             "created_by": created_by,
+            "project_id": project_id,
             "status": "DRAFT",
         }
 
@@ -85,6 +87,7 @@ class RecommendationRepository:
         top_scope_items: int,
         candidates: list[dict[str, Any]],
         created_by: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         session_id = self.create_session(
             session_name=session_name,
@@ -92,6 +95,7 @@ class RecommendationRepository:
             semantic_match_count=semantic_match_count,
             top_scope_items=top_scope_items,
             created_by=created_by,
+            project_id=project_id,
         )
 
         self.insert_candidates(
@@ -203,3 +207,19 @@ class RecommendationRepository:
             query = query.eq("review_status", "PENDING")
 
         query.execute()
+
+    def list_sessions_by_project(
+        self,
+        project_id: str,
+        limit: int = 100,
+    ) -> list[dict]:
+        result = (
+            self.client.table("recommendation_sessions")
+            .select("*")
+            .eq("project_id", project_id)
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+
+        return result.data or []

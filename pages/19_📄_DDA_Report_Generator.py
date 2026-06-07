@@ -5,6 +5,7 @@ from repositories.requirement_repository import RequirementRepository
 from repositories.recommendation_repository import RecommendationRepository
 from repositories.rule_repository import RuleRepository
 from repositories.report_template_repository import ReportTemplateRepository
+from utils.project_context import require_active_project, show_active_project_banner
 
 from services.requirement_coverage_service import (
     analyze_requirement_coverage,
@@ -29,6 +30,9 @@ st.set_page_config(
 )
 
 st.title("📄 DDA-style Report Generator")
+
+show_active_project_banner()
+project_id = require_active_project()
 
 requirement_repo = RequirementRepository()
 recommendation_repo = RecommendationRepository()
@@ -61,8 +65,12 @@ effort_profiles = rule_repo.get_effort_profile_map(
 
 st.subheader("Select Source Sessions")
 
-extraction_sessions = requirement_repo.list_extraction_sessions(limit=100)
-recommendation_sessions = recommendation_repo.list_sessions(limit=100)
+extraction_sessions = requirement_repo.list_extraction_sessions_by_project(
+    project_id=project_id, limit=100
+)
+recommendation_sessions = recommendation_repo.list_sessions_by_project(
+    project_id=project_id, limit=100
+)
 
 if not extraction_sessions:
     st.warning("No requirement extraction sessions found.")

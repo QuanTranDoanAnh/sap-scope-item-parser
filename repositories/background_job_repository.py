@@ -22,6 +22,7 @@ class BackgroundJobRepository:
         job_type: str,
         input_payload: dict[str, Any],
         created_by: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         result = (
             self.client.table("background_jobs")
@@ -34,6 +35,7 @@ class BackgroundJobRepository:
                     "input_payload": make_json_safe(input_payload),
                     "created_by": created_by,
                     "created_at": utc_now_iso(),
+                    "project_id": project_id,
                 }
             )
             .execute()
@@ -172,3 +174,19 @@ class BackgroundJobRepository:
             .eq("id", job_id)
             .execute()
         )
+
+    def list_jobs_by_project(
+        self,
+        project_id: str,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        result = (
+            self.client.table("background_jobs")
+            .select("*")
+            .eq("project_id", project_id)
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+
+        return result.data or []
