@@ -18,7 +18,18 @@ def build_dda_report_docx_bytes(
     estimates: list[dict[str, Any]],
     workstream_summary: list[dict[str, Any]],
     phase_summary: dict[str, float],
+    report_template: dict[str, Any] | None = None,
 ) -> bytes:
+    report_template = report_template or {}
+    template = report_template.get("template") or {}
+    sections = report_template.get("sections") or []
+
+    enabled_sections = {
+        section.get("section_key"): section
+        for section in sections
+        if section.get("is_enabled", True)
+    }
+
     doc = Document()
 
     setup_document_styles(doc)
@@ -27,49 +38,74 @@ def build_dda_report_docx_bytes(
         doc=doc,
         extraction_session=extraction_session,
         recommendation_session=recommendation_session,
+        template=template,
     )
 
-    add_executive_summary(
-        doc=doc,
-        coverage_summary=coverage_summary,
-        fit_gap_summary=fit_gap_summary,
-        phase_summary=phase_summary,
-    )
+    if "EXECUTIVE_SUMMARY" in enabled_sections:
+        add_template_intro(doc, enabled_sections["EXECUTIVE_SUMMARY"])
+        add_executive_summary(
+            doc=doc,
+            coverage_summary=coverage_summary,
+            fit_gap_summary=fit_gap_summary,
+            phase_summary=phase_summary,
+            section_title=enabled_sections["EXECUTIVE_SUMMARY"].get("section_title"),
+        )
 
-    add_requirement_coverage_section(
-        doc=doc,
-        coverage_summary=coverage_summary,
-        coverage_rows=coverage_rows,
-    )
+    if "COVERAGE_ANALYSIS" in enabled_sections:
+        add_template_intro(doc, enabled_sections["COVERAGE_ANALYSIS"])
+        add_requirement_coverage_section(
+            doc=doc,
+            coverage_summary=coverage_summary,
+            coverage_rows=coverage_rows,
+            section_title=enabled_sections["COVERAGE_ANALYSIS"].get("section_title"),
+        )
 
-    add_fit_gap_section(
-        doc=doc,
-        fit_gap_summary=fit_gap_summary,
-        fit_gap_rows=fit_gap_rows,
-    )
+    if "FIT_GAP" in enabled_sections:
+        add_template_intro(doc, enabled_sections["FIT_GAP"])
+        add_fit_gap_section(
+            doc=doc,
+            fit_gap_summary=fit_gap_summary,
+            fit_gap_rows=fit_gap_rows,
+            section_title=enabled_sections["FIT_GAP"].get("section_title"),
+        )
 
-    add_scope_item_section(
-        doc=doc,
-        recommendation_candidates=recommendation_candidates,
-    )
+    if "RECOMMENDED_SCOPE" in enabled_sections:
+        add_template_intro(doc, enabled_sections["RECOMMENDED_SCOPE"])
+        add_scope_item_section(
+            doc=doc,
+            recommendation_candidates=recommendation_candidates,
+            section_title=enabled_sections["RECOMMENDED_SCOPE"].get("section_title"),
+        )
 
-    add_estimation_section(
-        doc=doc,
-        estimates=estimates,
-        workstream_summary=workstream_summary,
-        phase_summary=phase_summary,
-    )
+    if "EFFORT_ESTIMATION" in enabled_sections:
+        add_template_intro(doc, enabled_sections["EFFORT_ESTIMATION"])
+        add_estimation_section(
+            doc=doc,
+            estimates=estimates,
+            workstream_summary=workstream_summary,
+            phase_summary=phase_summary,
+            section_title=enabled_sections["EFFORT_ESTIMATION"].get("section_title"),
+        )
 
-    add_assumptions_and_exclusions_section(
-        doc=doc,
-        recommendation_candidates=recommendation_candidates,
-    )
+    if "ASSUMPTIONS_EXCLUSIONS" in enabled_sections:
+        add_template_intro(doc, enabled_sections["ASSUMPTIONS_EXCLUSIONS"])
+        add_assumptions_and_exclusions_section(
+            doc=doc,
+            recommendation_candidates=recommendation_candidates,
+            section_title=enabled_sections["ASSUMPTIONS_EXCLUSIONS"].get(
+                "section_title"
+            ),
+        )
 
-    add_appendix_section(
-        doc=doc,
-        coverage_rows=coverage_rows,
-        fit_gap_rows=fit_gap_rows,
-    )
+    if "APPENDIX" in enabled_sections:
+        add_template_intro(doc, enabled_sections["APPENDIX"])
+        add_appendix_section(
+            doc=doc,
+            coverage_rows=coverage_rows,
+            fit_gap_rows=fit_gap_rows,
+            section_title=enabled_sections["APPENDIX"].get("section_title"),
+            template=template,
+        )
 
     output = BytesIO()
     doc.save(output)
@@ -107,19 +143,30 @@ def add_title_page(
     doc: Document,
     extraction_session: dict[str, Any],
     recommendation_session: dict[str, Any],
+    template: dict[str, Any] | None = None,
 ) -> None:
+
+    template = template or {}
+
+    report_title = (
+        template.get("report_title") or "SAP Scope and Fit-Gap Assessment Report"
+    )
+    report_subtitle = (
+        template.get("report_subtitle")
+        or "Generated from SAP Scope Item Parser / Presales Scoping Assistant"
+    )
+    company_name = template.get("company_name") or ""
+
     title = doc.add_paragraph()
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = title.add_run("SAP Scope and Fit-Gap Assessment Report")
+    run = title.add_run(report_title)
     run.bold = True
     run.font.size = Pt(22)
     run.font.color.rgb = RGBColor(31, 78, 121)
 
     subtitle = doc.add_paragraph()
     subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    subtitle.add_run(
-        "Generated from SAP Scope Item Parser / Presales Scoping Assistant"
-    ).italic = True
+    subtitle.add_run(report_subtitle).italic = True
 
     doc.add_paragraph("")
 
@@ -137,6 +184,7 @@ def add_title_page(
         table, "Recommendation Status", recommendation_session.get("status")
     )
     add_key_value_row(table, "Created At", recommendation_session.get("created_at"))
+    add_key_value_row(table, "Company", company_name)
 
     doc.add_page_break()
 
@@ -146,8 +194,9 @@ def add_executive_summary(
     coverage_summary: dict[str, Any],
     fit_gap_summary: dict[str, Any],
     phase_summary: dict[str, float],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("1. Executive Summary", level=1)
+    doc.add_heading(f"1. {section_title or 'Executive Summary'}", level=1)
 
     total_requirements = coverage_summary.get("total_requirements", 0)
     coverage_rate = coverage_summary.get("coverage_rate", 0) * 100
@@ -184,8 +233,9 @@ def add_requirement_coverage_section(
     doc: Document,
     coverage_summary: dict[str, Any],
     coverage_rows: list[dict[str, Any]],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("2. Requirement Coverage Analysis", level=1)
+    doc.add_heading(f"2. {section_title or 'Requirement Coverage Analysis'}", level=1)
 
     table = doc.add_table(rows=1, cols=5)
     table.style = "Table Grid"
@@ -240,8 +290,11 @@ def add_fit_gap_section(
     doc: Document,
     fit_gap_summary: dict[str, Any],
     fit_gap_rows: list[dict[str, Any]],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("3. Fit-to-Standard / Fit-Gap Assessment", level=1)
+    doc.add_heading(
+        f"3. {section_title or 'Fit-to-Standard / Fit-Gap Assessment'}", level=1
+    )
 
     status_counts = fit_gap_summary.get("status_counts", {})
 
@@ -306,8 +359,9 @@ def add_fit_gap_section(
 def add_scope_item_section(
     doc: Document,
     recommendation_candidates: list[dict[str, Any]],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("4. Recommended Scope Items", level=1)
+    doc.add_heading(f"4. {section_title or 'Recommended Scope Items'}", level=1)
 
     included = [
         c
@@ -351,8 +405,9 @@ def add_estimation_section(
     estimates: list[dict[str, Any]],
     workstream_summary: list[dict[str, Any]],
     phase_summary: dict[str, float],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("5. Effort Estimation", level=1)
+    doc.add_heading(f"5. {section_title or 'Effort Estimation'}", level=1)
 
     doc.add_heading("Effort by Phase", level=2)
 
@@ -428,8 +483,12 @@ def add_estimation_section(
 def add_assumptions_and_exclusions_section(
     doc: Document,
     recommendation_candidates: list[dict[str, Any]],
+    section_title: str | None = None,
 ) -> None:
-    doc.add_heading("6. Assumptions, Exclusions, and Consultant Notes", level=1)
+    doc.add_heading(
+        f"6. {section_title or 'Assumptions, Exclusions, and Consultant Notes'}",
+        level=1,
+    )
 
     assumptions = collect_unique_values(recommendation_candidates, "assumptions")
     exclusions = collect_unique_values(recommendation_candidates, "exclusions")
@@ -449,6 +508,8 @@ def add_appendix_section(
     doc: Document,
     coverage_rows: list[dict[str, Any]],
     fit_gap_rows: list[dict[str, Any]],
+    section_title: str | None = None,
+    template: dict | None = None,
 ) -> None:
     doc.add_heading("7. Appendix", level=1)
 
@@ -461,6 +522,12 @@ def add_appendix_section(
         "Coverage and fit-gap classifications are decision-support outputs and should be validated "
         "by SAP functional consultants and solution architects before final proposal submission."
     )
+
+    disclaimer = (template or {}).get("disclaimer_text")
+
+    if disclaimer:
+        doc.add_heading("Disclaimer", level=2)
+        doc.add_paragraph(disclaimer)
 
 
 def add_key_value_row(table, key: str, value: Any) -> None:
@@ -526,3 +593,11 @@ def format_scope_item(code: Any, title: Any) -> str:
         return str(code)
 
     return ""
+
+
+def add_template_intro(doc: Document, section: dict[str, Any]) -> None:
+    intro = section.get("intro_text")
+
+    if intro:
+        paragraph = doc.add_paragraph(str(intro))
+        paragraph.style = doc.styles["Normal"]

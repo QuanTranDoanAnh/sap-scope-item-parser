@@ -4,6 +4,7 @@ import streamlit as st
 from repositories.requirement_repository import RequirementRepository
 from repositories.recommendation_repository import RecommendationRepository
 from repositories.rule_repository import RuleRepository
+from repositories.report_template_repository import ReportTemplateRepository
 
 from services.requirement_coverage_service import (
     analyze_requirement_coverage,
@@ -32,6 +33,14 @@ st.title("📄 DDA-style Report Generator")
 requirement_repo = RequirementRepository()
 recommendation_repo = RecommendationRepository()
 rule_repo = RuleRepository()
+
+report_template_repo = ReportTemplateRepository()
+active_report_template = report_template_repo.get_active_template_with_sections()
+
+template_name = active_report_template.get("template", {}).get("template_name")
+
+if template_name:
+    st.caption(f"Using active report template: {template_name}")
 
 active_rule_set = rule_repo.get_active_rule_set()
 
@@ -255,6 +264,7 @@ if st.button("Generate DOCX Report", type="primary"):
                 estimates=estimates,
                 workstream_summary=workstream_summary,
                 phase_summary=phase_summary,
+                report_template=active_report_template,
             )
 
         st.success("DOCX report generated.")
