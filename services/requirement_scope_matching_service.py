@@ -18,11 +18,22 @@ class RequirementScopeMatchingService:
         top_scope_items_per_requirement: int = 10,
         max_final_scope_items: int = 100,
         generate_explanations: bool = False,
+        progress_callback=None,
     ) -> dict[str, Any]:
         requirement_level_matches: list[dict[str, Any]] = []
         candidate_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
-        for req in requirements:
+        total_requirements = len(requirements)
+
+        for index, req in enumerate(requirements, start=1):
+            if progress_callback:
+                progress_callback(
+                    index=index,
+                    total=total_requirements,
+                    requirement_code=req.get("requirement_code"),
+                    requirement_text=req.get("requirement_text"),
+                )
+
             query_text = self._build_requirement_query(req)
 
             result = self.graphrag_service.match_requirements(

@@ -3,6 +3,7 @@ import streamlit as st
 
 from repositories.requirement_repository import RequirementRepository
 from repositories.recommendation_repository import RecommendationRepository
+from repositories.background_job_repository import BackgroundJobRepository
 from services.requirement_scope_matching_service import RequirementScopeMatchingService
 
 
@@ -96,6 +97,12 @@ st.divider()
 
 st.subheader("Matching Settings")
 
+run_mode = st.radio(
+    "Run mode",
+    options=["Run now", "Create background job"],
+    horizontal=True,
+)
+
 settings_col1, settings_col2, settings_col3, settings_col4 = st.columns(4)
 
 with settings_col1:
@@ -131,46 +138,75 @@ with settings_col4:
         value=False,
         help="Keep off for large RFP matching. Generate explanations later for shortlisted items.",
     )
+if run_mode == "Create background job":
+    if st.button("Create Background Matching Job", type="primary"):
+        try:
+            job_repo = BackgroundJobRepository()
 
-if st.button("Run Requirement-to-Scope Matching", type="primary"):
-    if not requirements:
-        st.error("No requirements available for matching.")
-        st.stop()
-
-    service = None
-
-    try:
-        service = RequirementScopeMatchingService()
-
-        with st.spinner("Matching extracted requirements to SAP Scope Items..."):
-            result = service.match_requirements_to_scope_items(
-                requirements=requirements,
-                semantic_match_count=semantic_match_count,
-                top_scope_items_per_requirement=top_scope_items_per_requirement,
-                max_final_scope_items=max_final_scope_items,
-                generate_explanations=generate_explanations,
+            job_id = job_repo.create_job(
+                job_type="REQUIREMENT_TO_SCOPE_MATCHING",
+                input_payload={
+                    "extraction_session_id": extraction_session_id,
+                    "recommendation_session_name": f"Background Scope Recommendation from {extraction_session.get('session_name')}",
+                    "semantic_match_count": semantic_match_count,
+                    "top_scope_items_per_requirement": top_scope_items_per_requirement,
+                    "max_final_scope_items": max_final_scope_items,
+                    "generate_explanations": generate_explanations,
+                    "created_by": "",
+                },
+                created_by="",
             )
 
-        requirement_level_matches = result.get("requirement_level_matches", [])
-        aggregated_candidates = result.get("aggregated_candidates", [])
+            st.success(f"Background job created. Job ID: {job_id}")
+            st.info("Open the Background Jobs page to run or monitor this job.")
+            st.stop()
 
-        st.session_state["req_scope_match_result"] = result
-        st.session_state["req_scope_requirement_matches"] = requirement_level_matches
-        st.session_state["req_scope_aggregated_candidates"] = aggregated_candidates
+        except Exception as exc:
+            st.error("Failed to create background job.")
+            st.exception(exc)
 
-        st.success(
-            f"Matching completed. "
-            f"{len(requirement_level_matches)} requirement-level matches, "
-            f"{len(aggregated_candidates)} aggregated Scope Item candidates."
-        )
+if run_mode == "Run now":
+    if st.button("Run Requirement-to-Scope Matching", type="primary"):
+        if not requirements:
+            st.error("No requirements available for matching.")
+            st.stop()
 
-    except Exception as exc:
-        st.error("Requirement-to-Scope matching failed.")
-        st.exception(exc)
+        service = None
 
-    finally:
-        if service:
-            service.close()
+        try:
+            service = RequirementScopeMatchingService()
+
+            with st.spinner("Matching extracted requirements to SAP Scope Items..."):
+                result = service.match_requirements_to_scope_items(
+                    requirements=requirements,
+                    semantic_match_count=semantic_match_count,
+                    top_scope_items_per_requirement=top_scope_items_per_requirement,
+                    max_final_scope_items=max_final_scope_items,
+                    generate_explanations=generate_explanations,
+                )
+
+            requirement_level_matches = result.get("requirement_level_matches", [])
+            aggregated_candidates = result.get("aggregated_candidates", [])
+
+            st.session_state["req_scope_match_result"] = result
+            st.session_state["req_scope_requirement_matches"] = (
+                requirement_level_matches
+            )
+            st.session_state["req_scope_aggregated_candidates"] = aggregated_candidates
+
+            st.success(
+                f"Matching completed. "
+                f"{len(requirement_level_matches)} requirement-level matches, "
+                f"{len(aggregated_candidates)} aggregated Scope Item candidates."
+            )
+
+        except Exception as exc:
+            st.error("Requirement-to-Scope matching failed.")
+            st.exception(exc)
+
+        finally:
+            if service:
+                service.close()
 
 
 requirement_level_matches = st.session_state.get("req_scope_requirement_matches", [])
