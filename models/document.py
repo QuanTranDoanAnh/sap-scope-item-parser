@@ -18,6 +18,7 @@ class ParsedDocument(BaseModel):
     release_version: str | None = None
     language: str | None = None
     country: str | None = None
+    source_bytes: bytes | None = Field(default=None, exclude=True)
 
     document_type: DocumentType = DocumentType.UNKNOWN
 
@@ -32,4 +33,5 @@ class ParsedDocument(BaseModel):
             file_name=path.name,
             file_path=str(path),
             file_extension=path.suffix.lower(),
+            source_bytes=path.read_bytes() if path.is_file() else None,
         )

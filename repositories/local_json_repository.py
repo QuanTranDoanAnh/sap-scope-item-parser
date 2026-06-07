@@ -37,7 +37,9 @@ def load_scope_items_from_json() -> list[ScopeItem]:
 def save_documents_to_json(documents: list[ParsedDocument]) -> None:
     ensure_kb_dir()
 
-    payload = [doc.model_dump(mode="json") for doc in documents]
+    payload = [
+        doc.model_dump(mode="json", exclude={"source_bytes"}) for doc in documents
+    ]
 
     with open(DOCUMENTS_FILE, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)

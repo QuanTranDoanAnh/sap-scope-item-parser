@@ -1,4 +1,5 @@
 from collections import defaultdict
+from io import BytesIO
 
 from models.document import ParsedDocument, DocumentType
 from models.scope_item import ScopeItem
@@ -11,6 +12,83 @@ from services.entity_extractor import (
     detect_integration_signals,
 )
 from services.title_extractor import extract_scope_item_title
+from services.scope_item_docx_table_parser import extract_scope_item_tables_from_docx
+
+
+def extract_docx_table_entities_from_documents(docs: list[ParsedDocument]) -> dict:
+    """
+    Extract structured Scope Item entities from DOCX tables.
+
+    This works even when the DOCX file is inside the uploaded ZIP, as long as
+    ParsedDocument.source_bytes contains the original DOCX bytes.
+    """
+
+    table_roles = []
+    table_master_data = []
+    table_dependencies = []
+    table_process_steps = []
+    table_apps = []
+
+    for doc in docs:
+        if doc.document_type != DocumentType.TEST_SCRIPT:
+            continue
+
+        if not getattr(doc, "source_bytes", None):
+            continue
+
+        try:
+            table_result = extract_scope_item_tables_from_docx(
+                BytesIO(doc.source_bytes)
+            )
+
+            if table_result.roles:
+                table_roles.extend(table_result.roles)
+
+            if table_result.master_data:
+                table_master_data.extend(table_result.master_data)
+
+            if table_result.dependencies:
+                table_dependencies.extend(table_result.dependencies)
+
+            if table_result.process_steps:
+                table_process_steps.extend(table_result.process_steps)
+
+            if table_result.apps:
+                table_apps.extend(table_result.apps)
+
+        except Exception as exc:
+            file_name = getattr(doc, "file_name", "unknown")
+            print(f"[WARN] Failed to parse DOCX tables from {file_name}: {exc}")
+
+    return {
+        "roles": dedupe_keep_order(table_roles),
+        "master_data": dedupe_keep_order(table_master_data),
+        "dependencies": dedupe_keep_order(table_dependencies),
+        "process_steps": dedupe_keep_order(table_process_steps),
+        "apps": dedupe_keep_order(table_apps),
+    }
+
+
+def dedupe_keep_order(values: list[str]) -> list[str]:
+    seen = set()
+    result = []
+
+    for value in values:
+        if not value:
+            continue
+
+        cleaned = " ".join(str(value).split())
+
+        if not cleaned:
+            continue
+
+        key = cleaned.lower()
+
+        if key not in seen:
+            seen.add(key)
+            result.append(cleaned)
+
+    return result
 
 
 def extract_scope_item_entities(
@@ -37,6 +115,7 @@ def extract_scope_item_entities(
     if "Purpose" in test_sections:
         purpose = test_sections["Purpose"].content[:2000]
 
+    # Existing fallback extraction
     roles = []
     if "Roles" in test_sections:
         roles = extract_bullet_like_items(test_sections["Roles"].content)
@@ -73,6 +152,28 @@ def extract_scope_item_entities(
                 )
             )
 
+    dependencies = extract_scope_item_references(combined_text)
+    apps = extract_fiori_apps(combined_text)
+
+    # New table-aware extraction from DOCX bytes
+    table_entities = extract_docx_table_entities_from_documents(docs)
+
+    # Override only when table extraction succeeds
+    if table_entities["roles"]:
+        roles = table_entities["roles"]
+
+    if table_entities["master_data"]:
+        master_data = table_entities["master_data"]
+
+    if table_entities["dependencies"]:
+        dependencies = table_entities["dependencies"]
+
+    if table_entities["process_steps"]:
+        process_steps = table_entities["process_steps"]
+
+    if table_entities["apps"]:
+        apps = table_entities["apps"]
+
     return {
         "title": extract_scope_item_title(
             test_script_text=test_text,
@@ -84,9 +185,9 @@ def extract_scope_item_entities(
         "roles": roles,
         "master_data": master_data,
         "process_steps": process_steps,
-        "apps": extract_fiori_apps(combined_text),
+        "apps": apps,
         "setup_activities": setup_activities,
-        "dependencies": extract_scope_item_references(combined_text),
+        "dependencies": dependencies,
         "accounting_impact": detect_accounting_impact(combined_text),
         "integration_signals": detect_integration_signals(combined_text),
     }
@@ -181,3 +282,32 @@ def choose_best_metadata_value(
             return value
 
     return None
+
+
+def enrich_scope_item_with_docx_tables(item, docx_source):
+    """
+    Long-run enrichment function.
+
+    For SAP Best Practices DOCX Scope Item documents, structured tables are
+    the source of truth for roles, master data, dependencies, process steps,
+    and apps.
+    """
+
+    table_result = extract_scope_item_tables_from_docx(docx_source)
+
+    if table_result.roles:
+        item.roles = table_result.roles
+
+    if table_result.master_data:
+        item.master_data = table_result.master_data
+
+    if table_result.dependencies:
+        item.dependencies = table_result.dependencies
+
+    if table_result.process_steps:
+        item.process_steps = table_result.process_steps
+
+    if table_result.apps:
+        item.apps = table_result.apps
+
+    return item
