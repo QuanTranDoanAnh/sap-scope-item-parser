@@ -63,10 +63,8 @@ class RecommendationRepository:
                     "source_file": item.get("Source File"),
                     "document_type": item.get("Document Type"),
                     "best_evidence": item.get("Best Evidence"),
-                    "graph_context": self.make_json_safe(
-                        item.get("Graph Context") or {}
-                    ),
-                    "related_scope_items": self.make_json_safe(
+                    "graph_context": make_json_safe(item.get("Graph Context") or {}),
+                    "related_scope_items": make_json_safe(
                         item.get("Related Scope Items") or []
                     ),
                     "supporting_segments": make_json_safe(

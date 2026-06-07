@@ -214,3 +214,85 @@ class RequirementRepository:
         )
 
         return result.data or []
+
+    def list_all_requirements(
+        self,
+        extraction_session_id: str,
+    ) -> list[dict]:
+        result = (
+            self.client.table("extracted_requirements")
+            .select("*")
+            .eq("extraction_session_id", extraction_session_id)
+            .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []
+
+    def delete_coverage_snapshots(
+        self,
+        extraction_session_id: str,
+    ) -> None:
+        (
+            self.client.table("requirement_coverage_snapshots")
+            .delete()
+            .eq("extraction_session_id", extraction_session_id)
+            .execute()
+        )
+
+    def save_coverage_snapshots(
+        self,
+        extraction_session_id: str,
+        coverage_rows: list[dict],
+    ) -> None:
+        import json
+
+        def make_json_safe(value):
+            try:
+                json.dumps(value)
+                return value
+            except TypeError:
+                return json.loads(json.dumps(value, default=str))
+
+        self.delete_coverage_snapshots(extraction_session_id)
+
+        rows = []
+
+        for row in coverage_rows:
+            rows.append(
+                {
+                    "extraction_session_id": extraction_session_id,
+                    "extracted_requirement_id": row.get("extracted_requirement_id"),
+                    "requirement_code": row.get("requirement_code"),
+                    "business_area": row.get("business_area"),
+                    "process_name": row.get("process_name"),
+                    "requirement_text": row.get("requirement_text"),
+                    "best_scope_item_code": row.get("best_scope_item_code"),
+                    "best_scope_item_title": row.get("best_scope_item_title"),
+                    "best_score": row.get("best_score"),
+                    "match_count": row.get("match_count"),
+                    "coverage_status": row.get("coverage_status"),
+                    "coverage_reason": row.get("coverage_reason"),
+                    "recommended_action": row.get("recommended_action"),
+                    "supporting_scope_items": make_json_safe(
+                        row.get("supporting_scope_items") or []
+                    ),
+                }
+            )
+
+        if rows:
+            self.client.table("requirement_coverage_snapshots").insert(rows).execute()
+
+    def list_coverage_snapshots(
+        self,
+        extraction_session_id: str,
+    ) -> list[dict]:
+        result = (
+            self.client.table("requirement_coverage_snapshots")
+            .select("*")
+            .eq("extraction_session_id", extraction_session_id)
+            .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []

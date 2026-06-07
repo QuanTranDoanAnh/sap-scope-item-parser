@@ -1,0 +1,24 @@
+Detailed Business Processes (SAP Two-Tier Scenarios)
+
+Procurement / P2P
+- Procurement directly by Tier 2 with visibility to Tier 1
+- Central contracts
+- Centralized purchasing
+- Centralized scheduling agreements
+
+Sales / O2C
+- Sale from local goods and services
+- Sale from central stock drop shipment
+- Returns handling with credit/debit memo
+- Service order management HQ subsidiary model
+
+Manufacturing / Plan-to-Product
+- Tier 2 as production unit and internal supplier
+- Assembly for Tier 1
+- Predictive MRP with scheduling integration
+
+Finance / Treasury
+- Integrated financial planning
+- Liquidity planning
+- Financial consolidation and group reporting
+- Payment factory and in-house banking
