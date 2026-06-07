@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.requirement_repository import RequirementRepository
+from services.auth_service import login_required, require_global_role, show_user_sidebar
 from services.rfp_document_parser import extract_text_from_rfp_upload
 from services.requirement_extraction_service import (
     extract_requirements_deterministic,
@@ -14,6 +15,14 @@ st.set_page_config(
     page_icon="📄",
     layout="wide",
 )
+
+if "current_user" not in st.session_state:
+    current_user = login_required()
+else:
+    current_user = st.session_state["current_user"]
+
+show_user_sidebar()
+require_global_role("CONSULTANT")
 
 st.title("📄 Requirement Extraction Workbench")
 

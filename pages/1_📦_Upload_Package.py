@@ -19,11 +19,19 @@ from services.docx_parser import extract_docx_text
 from services.pdf_parser import extract_pdf_text
 from services.text_cleaning_service import clean_text
 from services.scope_item_extractor import build_scope_items
-
+from services.auth_service import login_required, require_global_role, show_user_sidebar
 
 st.set_page_config(page_title="Upload Package", page_icon="📦", layout="wide")
 
 init_repository()
+
+if "current_user" not in st.session_state:
+    current_user = login_required()
+else:
+    current_user = st.session_state["current_user"]
+
+show_user_sidebar()
+require_global_role("ADMIN")
 
 st.title("📦 Upload SAP Best Practices Package")
 

@@ -1,11 +1,14 @@
 import streamlit as st
-
+from services.auth_service import login_required, show_user_sidebar
 
 st.set_page_config(
     page_title="SAP Scope Item Parser",
     page_icon="📘",
     layout="wide",
 )
+
+current_user = login_required()
+show_user_sidebar()
 
 st.title("📘 SAP Scope Item Parser")
 st.caption("Streamlit MVP for parsing SAP Best Practices Scope Item documents")

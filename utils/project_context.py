@@ -1,6 +1,8 @@
 import streamlit as st
 
 from repositories.project_repository import ProjectRepository
+from repositories.user_repository import UserRepository
+from services.auth_service import current_username, has_global_role_at_least
 
 
 def get_active_project_id() -> str | None:
@@ -25,6 +27,20 @@ def require_active_project() -> str:
             "No active project selected. Please open Project Workspace and select or create a project first."
         )
         st.stop()
+
+    if not has_global_role_at_least("ADMIN"):
+        username = current_username()
+
+        if not username:
+            st.error("No logged-in user found.")
+            st.stop()
+
+        user_repo = UserRepository()
+        project_role = user_repo.get_project_role(project_id, username)
+
+        if not project_role:
+            st.error("You are not a member of this project.")
+            st.stop()
 
     return project_id
 

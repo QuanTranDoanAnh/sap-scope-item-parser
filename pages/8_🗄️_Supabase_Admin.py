@@ -3,6 +3,7 @@ import pandas as pd
 
 from repositories.in_memory_repository import init_repository, get_scope_items
 from repositories.supabase_repository import SupabaseRepository
+from services.auth_service import login_required, require_global_role, show_user_sidebar
 
 
 st.set_page_config(
@@ -10,6 +11,14 @@ st.set_page_config(
     page_icon="🗄️",
     layout="wide",
 )
+
+if "current_user" not in st.session_state:
+    current_user = login_required()
+else:
+    current_user = st.session_state["current_user"]
+
+show_user_sidebar()
+require_global_role("ADMIN")
 
 init_repository()
 

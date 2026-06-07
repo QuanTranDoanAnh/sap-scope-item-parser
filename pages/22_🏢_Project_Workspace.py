@@ -2,13 +2,27 @@ import pandas as pd
 import streamlit as st
 
 from repositories.project_repository import ProjectRepository
-
+from services.auth_service import (
+    login_required,
+    show_user_sidebar,
+    require_global_role,
+    has_global_role_at_least,
+    current_username,
+)
 
 st.set_page_config(
     page_title="Project Workspace",
     page_icon="🏢",
     layout="wide",
 )
+
+if "current_user" not in st.session_state:
+    current_user = login_required()
+else:
+    current_user = st.session_state["current_user"]
+
+show_user_sidebar()
+require_global_role("CONSULTANT")
 
 st.title("🏢 Project Workspace")
 
@@ -99,32 +113,35 @@ with tab_create:
     created_by = st.text_input("Created by")
 
     if st.button("Create Project", type="primary"):
-        if not project_name.strip():
-            st.error("Project name is required.")
+        if not has_global_role_at_least("MANAGER"):
+            st.info("Only MANAGER or ADMIN users can create projects.")
         else:
-            try:
-                project_id = repo.create_project(
-                    project_code=project_code or None,
-                    project_name=project_name,
-                    customer_name=customer_name or None,
-                    opportunity_name=opportunity_name or None,
-                    country=country or None,
-                    industry=industry or None,
-                    solution_area=solution_area or None,
-                    deployment_model=deployment_model or None,
-                    description=description or None,
-                    created_by=created_by or None,
-                )
+            if not project_name.strip():
+                st.error("Project name is required.")
+            else:
+                try:
+                    project_id = repo.create_project(
+                        project_code=project_code or None,
+                        project_name=project_name,
+                        customer_name=customer_name or None,
+                        opportunity_name=opportunity_name or None,
+                        country=country or None,
+                        industry=industry or None,
+                        solution_area=solution_area or None,
+                        deployment_model=deployment_model or None,
+                        description=description or None,
+                        created_by=created_by or None,
+                    )
 
-                st.session_state["active_project_id"] = project_id
-                st.success(
-                    f"Project created and set as active. Project ID: {project_id}"
-                )
-                st.rerun()
+                    st.session_state["active_project_id"] = project_id
+                    st.success(
+                        f"Project created and set as active. Project ID: {project_id}"
+                    )
+                    st.rerun()
 
-            except Exception as exc:
-                st.error("Failed to create project.")
-                st.exception(exc)
+                except Exception as exc:
+                    st.error("Failed to create project.")
+                    st.exception(exc)
 
 with tab_manage:
     st.subheader("Manage Projects")

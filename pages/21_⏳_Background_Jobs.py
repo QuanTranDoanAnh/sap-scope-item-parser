@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.background_job_repository import BackgroundJobRepository
+from services.auth_service import login_required, require_global_role, show_user_sidebar
 from services.background_thread_launcher import start_job_in_background_thread
 from utils.project_context import get_active_project_id, show_active_project_banner
 
@@ -38,6 +39,14 @@ st.set_page_config(
 )
 
 st.title("⏳ Background Jobs")
+
+if "current_user" not in st.session_state:
+    current_user = login_required()
+else:
+    current_user = st.session_state["current_user"]
+
+show_user_sidebar()
+require_global_role("CONSULTANT")
 
 show_active_project_banner()
 project_id = get_active_project_id()
