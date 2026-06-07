@@ -296,3 +296,73 @@ class RequirementRepository:
         )
 
         return result.data or []
+
+    def delete_fit_gap_snapshots(
+        self,
+        extraction_session_id: str,
+    ) -> None:
+        (
+            self.client.table("requirement_fit_gap_snapshots")
+            .delete()
+            .eq("extraction_session_id", extraction_session_id)
+            .execute()
+        )
+
+    def save_fit_gap_snapshots(
+        self,
+        extraction_session_id: str,
+        fit_gap_rows: list[dict],
+    ) -> None:
+        import json
+
+        def make_json_safe(value):
+            try:
+                json.dumps(value)
+                return value
+            except TypeError:
+                return json.loads(json.dumps(value, default=str))
+
+        self.delete_fit_gap_snapshots(extraction_session_id)
+
+        rows = []
+
+        for row in fit_gap_rows:
+            rows.append(
+                {
+                    "extraction_session_id": extraction_session_id,
+                    "extracted_requirement_id": row.get("extracted_requirement_id"),
+                    "requirement_code": row.get("requirement_code"),
+                    "business_area": row.get("business_area"),
+                    "process_name": row.get("process_name"),
+                    "requirement_text": row.get("requirement_text"),
+                    "best_scope_item_code": row.get("best_scope_item_code"),
+                    "best_scope_item_title": row.get("best_scope_item_title"),
+                    "best_score": row.get("best_score"),
+                    "coverage_status": row.get("coverage_status"),
+                    "fit_gap_status": row.get("fit_gap_status"),
+                    "fit_gap_reason": row.get("fit_gap_reason"),
+                    "recommended_action": row.get("recommended_action"),
+                    "complexity_signal": row.get("complexity_signal"),
+                    "risk_level": row.get("risk_level"),
+                    "supporting_scope_items": make_json_safe(
+                        row.get("supporting_scope_items") or []
+                    ),
+                }
+            )
+
+        if rows:
+            self.client.table("requirement_fit_gap_snapshots").insert(rows).execute()
+
+    def list_fit_gap_snapshots(
+        self,
+        extraction_session_id: str,
+    ) -> list[dict]:
+        result = (
+            self.client.table("requirement_fit_gap_snapshots")
+            .select("*")
+            .eq("extraction_session_id", extraction_session_id)
+            .order("requirement_code")
+            .execute()
+        )
+
+        return result.data or []
