@@ -2,24 +2,30 @@ from collections import defaultdict
 from typing import Any
 
 
-def classify_coverage_status(best_score: float, match_count: int) -> str:
-    """
-    MVP coverage classification.
+def classify_coverage_status(
+    best_score: float,
+    match_count: int,
+    second_best_score: float = 0.0,
+    has_evidence: bool = False,
+) -> str:
+    if match_count == 0:
+        return "UNCOVERED"
 
-    Interpretation:
-    - COVERED: strong direct match
-    - PARTIALLY_COVERED: reasonable match but should be reviewed
-    - WEAK: low confidence match
-    - UNCOVERED: no useful match
-    """
+    score_gap = best_score - second_best_score
 
-    if best_score >= 0.75:
+    if best_score >= 0.60:
         return "COVERED"
 
-    if best_score >= 0.55:
+    if best_score >= 0.50 and has_evidence:
+        return "COVERED"
+
+    if best_score >= 0.45:
         return "PARTIALLY_COVERED"
 
-    if best_score >= 0.35 or match_count > 0:
+    if best_score >= 0.38 and score_gap >= 0.08 and has_evidence:
+        return "PARTIALLY_COVERED"
+
+    if best_score >= 0.25:
         return "WEAK"
 
     return "UNCOVERED"
@@ -48,12 +54,12 @@ def build_coverage_reason(
     if status == "WEAK":
         if best_scope_item_code:
             return (
-                f"Only weak match found with Scope Item {best_scope_item_code} - "
-                f"{best_scope_item_title}. Best score: {best_score:.4f}. "
-                f"Manual fit-gap review is required."
+                f"A weak but potentially relevant match was found with Scope Item "
+                f"{best_scope_item_code} - {best_scope_item_title}. "
+                f"Best score: {best_score:.4f}. Consultant review is required before deciding fit."
             )
 
-        return "No strong Scope Item match found. Manual fit-gap review is required."
+        return "No reliable Scope Item match found. Manual fit-gap review is required."
 
     return "No Scope Item match found. This requirement may require manual assessment, extension, or clarification."
 
@@ -100,15 +106,27 @@ def analyze_requirement_coverage(
         )
 
         best_match = sorted_matches[0] if sorted_matches else None
+        second_best_match = sorted_matches[1] if len(sorted_matches) > 1 else None
+
         best_score = float(best_match.get("final_score") or 0) if best_match else 0.0
+        second_best_score = (
+            float(second_best_match.get("final_score") or 0)
+            if second_best_match
+            else 0.0
+        )
+
         match_count = len(sorted_matches)
 
         best_scope_item_code = best_match.get("scope_item_code") if best_match else None
         best_scope_item_title = best_match.get("title") if best_match else None
 
+        has_evidence = bool(best_match and best_match.get("best_evidence"))
+
         status = classify_coverage_status(
             best_score=best_score,
             match_count=match_count,
+            second_best_score=second_best_score,
+            has_evidence=has_evidence,
         )
 
         supporting_scope_items = [
