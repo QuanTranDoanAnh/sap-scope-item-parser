@@ -78,12 +78,21 @@ HIGH_RISK_KEYWORDS = [
 ]
 
 
-def classify_fit_gap_for_requirement(row: dict[str, Any]) -> dict[str, Any]:
+def classify_fit_gap_for_requirement(
+    row: dict[str, Any],
+    keyword_rules: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
     """
     Classify one requirement coverage row into fit-gap status.
 
     Input row should come from requirement_coverage_service.analyze_requirement_coverage().
     """
+    keyword_rules = keyword_rules or {}
+
+    integration_keywords = keyword_rules.get("INTEGRATION", INTEGRATION_KEYWORDS)
+    extension_keywords = keyword_rules.get("EXTENSION", EXTENSION_KEYWORDS)
+    configuration_keywords = keyword_rules.get("CONFIGURATION", CONFIGURATION_KEYWORDS)
+    high_risk_keywords = keyword_rules.get("HIGH_RISK", HIGH_RISK_KEYWORDS)
 
     requirement_text = row.get("requirement_text") or ""
     process_name = row.get("process_name") or ""
@@ -93,10 +102,10 @@ def classify_fit_gap_for_requirement(row: dict[str, Any]) -> dict[str, Any]:
 
     text = f"{requirement_text} {process_name}".lower()
 
-    integration_hit = any(keyword in text for keyword in INTEGRATION_KEYWORDS)
-    extension_hit = any(keyword in text for keyword in EXTENSION_KEYWORDS)
-    config_hit = any(keyword in text for keyword in CONFIGURATION_KEYWORDS)
-    high_risk_hit = any(keyword in text for keyword in HIGH_RISK_KEYWORDS)
+    integration_hit = any(keyword in text for keyword in integration_keywords)
+    extension_hit = any(keyword in text for keyword in extension_keywords)
+    config_hit = any(keyword in text for keyword in configuration_keywords)
+    high_risk_hit = any(keyword in text for keyword in high_risk_keywords)
 
     has_standard_scope = bool(row.get("best_scope_item_code"))
 
@@ -237,8 +246,12 @@ def classify_risk_level(
 
 def classify_fit_gap_for_coverage_rows(
     coverage_rows: list[dict[str, Any]],
+    keyword_rules: dict[str, list[str]] | None = None,
 ) -> list[dict[str, Any]]:
-    return [classify_fit_gap_for_requirement(row) for row in coverage_rows]
+    return [
+        classify_fit_gap_for_requirement(row, keyword_rules=keyword_rules)
+        for row in coverage_rows
+    ]
 
 
 def summarize_fit_gap(rows: list[dict[str, Any]]) -> dict[str, Any]:

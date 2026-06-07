@@ -7,25 +7,46 @@ def classify_coverage_status(
     match_count: int,
     second_best_score: float = 0.0,
     has_evidence: bool = False,
+    thresholds: dict | None = None,
 ) -> str:
+    thresholds = thresholds or {}
+
+    covered_threshold = float(thresholds.get("covered_threshold", 0.60))
+    partially_covered_threshold = float(
+        thresholds.get("partially_covered_threshold", 0.45)
+    )
+    weak_threshold = float(thresholds.get("weak_threshold", 0.25))
+    use_rank_gap = bool(thresholds.get("use_rank_gap", True))
+    rank_gap_threshold = float(thresholds.get("rank_gap_threshold", 0.08))
+    evidence_bonus_enabled = bool(thresholds.get("evidence_bonus_enabled", True))
+
     if match_count == 0:
         return "UNCOVERED"
 
     score_gap = best_score - second_best_score
 
-    if best_score >= 0.60:
+    if best_score >= covered_threshold:
         return "COVERED"
 
-    if best_score >= 0.50 and has_evidence:
-        return "COVERED"
-
-    if best_score >= 0.45:
+    if (
+        evidence_bonus_enabled
+        and best_score >= partially_covered_threshold
+        and has_evidence
+    ):
         return "PARTIALLY_COVERED"
 
-    if best_score >= 0.38 and score_gap >= 0.08 and has_evidence:
+    if (
+        use_rank_gap
+        and best_score >= weak_threshold
+        and score_gap >= rank_gap_threshold
+        and has_evidence
+    ):
         return "PARTIALLY_COVERED"
 
-    if best_score >= 0.25:
+    if best_score >= partially_covered_threshold:
+        return "PARTIALLY_COVERED"
+
+    if best_score >= weak_threshold:
         return "WEAK"
 
     return "UNCOVERED"
@@ -80,6 +101,7 @@ def recommend_action(status: str) -> str:
 def analyze_requirement_coverage(
     requirements: list[dict[str, Any]],
     matches: list[dict[str, Any]],
+    thresholds: dict | None = None,
 ) -> list[dict[str, Any]]:
     """
     Produces one coverage row per extracted requirement.
@@ -127,6 +149,7 @@ def analyze_requirement_coverage(
             match_count=match_count,
             second_best_score=second_best_score,
             has_evidence=has_evidence,
+            thresholds=thresholds,
         )
 
         supporting_scope_items = [

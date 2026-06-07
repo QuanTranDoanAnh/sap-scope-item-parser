@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.requirement_repository import RequirementRepository
+from repositories.rule_repository import RuleRepository
 from services.requirement_coverage_service import (
     analyze_requirement_coverage,
     summarize_coverage,
@@ -17,6 +18,11 @@ st.set_page_config(
 st.title("🧩 Requirement Coverage Analysis")
 
 repo = RequirementRepository()
+rule_repo = RuleRepository()
+active_rule_set = rule_repo.get_active_rule_set()
+coverage_thresholds = rule_repo.get_coverage_thresholds(
+    active_rule_set["id"] if active_rule_set else None
+)
 
 sessions = repo.list_extraction_sessions(limit=100)
 
@@ -67,6 +73,7 @@ if not matches:
 coverage_rows = analyze_requirement_coverage(
     requirements=requirements,
     matches=matches,
+    thresholds=coverage_thresholds,
 )
 
 summary = summarize_coverage(coverage_rows)

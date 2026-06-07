@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.recommendation_repository import RecommendationRepository
+from repositories.rule_repository import RuleRepository
 from repositories.estimation_repository import EstimationRepository
 from services.session_estimation_service import (
     estimate_session_candidates,
@@ -24,6 +25,14 @@ st.title("📊 Estimation Report")
 
 recommendation_repo = RecommendationRepository()
 estimation_repo = EstimationRepository()
+rule_repo = RuleRepository()
+active_rule_set = rule_repo.get_active_rule_set()
+effort_profiles = rule_repo.get_effort_profile_map(
+    active_rule_set["id"] if active_rule_set else None
+)
+
+if active_rule_set:
+    st.caption(f"Using active rule set: {active_rule_set.get('rule_set_name')}")
 
 sessions = recommendation_repo.list_sessions(limit=100)
 
@@ -79,7 +88,10 @@ if not accepted_or_optional:
     )
     st.stop()
 
-estimates = estimate_session_candidates(candidates)
+estimates = estimate_session_candidates(
+    candidates,
+    effort_profiles=effort_profiles,
+)
 workstream_summary = summarize_effort_by_workstream(estimates)
 phase_summary = summarize_effort_by_phase(estimates)
 

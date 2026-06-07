@@ -122,11 +122,14 @@ def calculate_complexity(candidate: dict[str, Any]) -> str:
     return "Complex"
 
 
-def estimate_effort_by_complexity(complexity: str) -> dict[str, float]:
-    """
-    Effort unit = consultant days.
-    MVP assumption: single company code / single location / fit-to-standard.
-    """
+def estimate_effort_by_complexity(
+    complexity: str,
+    effort_profiles: dict[str, dict[str, float]] | None = None,
+) -> dict[str, float]:
+    effort_profiles = effort_profiles or {}
+
+    if complexity in effort_profiles:
+        return effort_profiles[complexity]
 
     if complexity == "Simple":
         return {
@@ -175,13 +178,19 @@ def apply_consultant_override(
     return complexity, effort
 
 
-def estimate_reviewed_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
+def estimate_reviewed_candidate(
+    candidate: dict[str, Any],
+    effort_profiles: dict[str, dict[str, float]] | None = None,
+) -> dict[str, Any]:
     title = candidate.get("title")
     evidence = candidate.get("best_evidence")
 
     workstream = classify_workstream(title, evidence)
     complexity = calculate_complexity(candidate)
-    effort = estimate_effort_by_complexity(complexity)
+    effort = estimate_effort_by_complexity(
+        complexity,
+        effort_profiles=effort_profiles,
+    )
 
     complexity, effort = apply_consultant_override(candidate, complexity, effort)
 
@@ -215,6 +224,7 @@ def estimate_reviewed_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
 
 def estimate_session_candidates(
     candidates: list[dict[str, Any]],
+    effort_profiles: dict[str, dict[str, float]] | None = None,
 ) -> list[dict[str, Any]]:
     reviewed = [
         candidate
@@ -222,7 +232,13 @@ def estimate_session_candidates(
         if candidate.get("review_status") in ["ACCEPTED", "OPTIONAL"]
     ]
 
-    return [estimate_reviewed_candidate(candidate) for candidate in reviewed]
+    return [
+        estimate_reviewed_candidate(
+            candidate,
+            effort_profiles=effort_profiles,
+        )
+        for candidate in reviewed
+    ]
 
 
 def summarize_effort_by_workstream(

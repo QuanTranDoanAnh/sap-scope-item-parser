@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.requirement_repository import RequirementRepository
+from repositories.rule_repository import RuleRepository
 from services.requirement_coverage_service import (
     analyze_requirement_coverage,
     summarize_coverage,
@@ -21,6 +22,16 @@ st.set_page_config(
 st.title("🧭 Fit-to-Standard / Fit-Gap Assessment")
 
 repo = RequirementRepository()
+rule_repo = RuleRepository()
+active_rule_set = rule_repo.get_active_rule_set()
+
+coverage_thresholds = rule_repo.get_coverage_thresholds(
+    active_rule_set["id"] if active_rule_set else None
+)
+
+keyword_rules = rule_repo.get_keywords_by_category(
+    active_rule_set["id"] if active_rule_set else None
+)
 
 sessions = repo.list_extraction_sessions(limit=100)
 
@@ -71,11 +82,15 @@ if not matches:
 coverage_rows = analyze_requirement_coverage(
     requirements=requirements,
     matches=matches,
+    thresholds=coverage_thresholds,
 )
 
 coverage_summary = summarize_coverage(coverage_rows)
 
-fit_gap_rows = classify_fit_gap_for_coverage_rows(coverage_rows)
+fit_gap_rows = classify_fit_gap_for_coverage_rows(
+    coverage_rows,
+    keyword_rules=keyword_rules,
+)
 fit_gap_summary = summarize_fit_gap(fit_gap_rows)
 
 st.divider()
@@ -104,6 +119,8 @@ r2.metric(
 )
 r3.metric("Medium Risk", risk_counts["MEDIUM"])
 r4.metric("High Risk", risk_counts["HIGH"])
+if active_rule_set:
+    st.caption(f"Using active rule set: {active_rule_set.get('rule_set_name')}")
 
 st.divider()
 
