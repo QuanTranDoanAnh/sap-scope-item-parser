@@ -1,16 +1,18 @@
-from supabase import Client, create_client
+import os
+import streamlit as st
+from supabase import create_client
 
-from core.config import config
 
-
-def get_supabase_client() -> Client:
-    if not config.supabase_url:
-        raise ValueError("SUPABASE_URL is missing.")
-
-    if not config.supabase_service_role_key:
-        raise ValueError("SUPABASE_SERVICE_ROLE_KEY is missing.")
-
-    return create_client(
-        config.supabase_url,
-        config.supabase_service_role_key,
+def get_supabase_client():
+    url = st.secrets.get("supabase", {}).get("url") or os.getenv("SUPABASE_URL")
+    key = (
+        st.secrets.get("supabase", {}).get("service_role_key")
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or st.secrets.get("supabase", {}).get("anon_key")
+        or os.getenv("SUPABASE_ANON_KEY")
     )
+
+    if not url or not key:
+        raise RuntimeError("Supabase URL/key is missing.")
+
+    return create_client(url, key)
