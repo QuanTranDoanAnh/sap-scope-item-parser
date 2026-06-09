@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from repositories.in_memory_repository import init_repository, get_scope_items
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 from services.quality_service import (
     build_quality_summary,
     build_quality_issue_rows,
@@ -15,12 +15,6 @@ st.set_page_config(
     layout="wide",
 )
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("CONSULTANT")
 
 init_repository()

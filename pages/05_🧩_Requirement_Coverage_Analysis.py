@@ -3,7 +3,7 @@ import streamlit as st
 
 from repositories.requirement_repository import RequirementRepository
 from repositories.rule_repository import RuleRepository
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 from services.requirement_coverage_service import (
     analyze_requirement_coverage,
     summarize_coverage,
@@ -16,12 +16,6 @@ st.set_page_config(
     layout="wide",
 )
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("CONSULTANT")
 
 st.title("🧩 Requirement Coverage Analysis")

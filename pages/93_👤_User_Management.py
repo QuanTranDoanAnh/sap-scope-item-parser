@@ -4,8 +4,6 @@ import streamlit as st
 from repositories.project_repository import ProjectRepository
 from repositories.user_repository import UserRepository
 from services.auth_service import (
-    login_required,
-    show_user_sidebar,
     require_global_role,
     current_username,
 )
@@ -17,12 +15,6 @@ st.set_page_config(
     layout="wide",
 )
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("ADMIN")
 
 st.title("👤 User Management")

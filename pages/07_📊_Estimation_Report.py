@@ -4,7 +4,7 @@ import streamlit as st
 from repositories.recommendation_repository import RecommendationRepository
 from repositories.rule_repository import RuleRepository
 from repositories.estimation_repository import EstimationRepository
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 from services.session_estimation_service import (
     estimate_session_candidates,
     summarize_effort_by_workstream,
@@ -22,12 +22,6 @@ st.set_page_config(
     layout="wide",
 )
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("CONSULTANT")
 
 st.title("📊 Estimation Report")

@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from repositories.rule_repository import RuleRepository
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 
 
 st.set_page_config(
@@ -11,12 +11,6 @@ st.set_page_config(
     layout="wide",
 )
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("ADMIN")
 
 st.title("⚙️ Rule Management and Calibration")

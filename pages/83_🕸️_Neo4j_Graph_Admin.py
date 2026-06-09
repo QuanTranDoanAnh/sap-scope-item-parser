@@ -5,7 +5,7 @@ from repositories.in_memory_repository import init_repository, get_scope_items
 from graph.neo4j_client import verify_neo4j_connection
 from graph.graph_schema import initialize_graph_schema
 from graph.graph_writer import Neo4jGraphWriter
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 
 
 st.set_page_config(
@@ -16,12 +16,6 @@ st.set_page_config(
 
 init_repository()
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("ADMIN")
 
 st.title("🕸️ Neo4j Graph Admin")

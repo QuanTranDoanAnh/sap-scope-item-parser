@@ -3,18 +3,12 @@ import pandas as pd
 from rapidfuzz import fuzz
 
 from repositories.in_memory_repository import init_repository, get_scope_items
-from services.auth_service import login_required, require_global_role, show_user_sidebar
+from services.auth_service import require_global_role
 from services.semantic_matching_service import SemanticMatchingService
 
 
 st.set_page_config(page_title="Requirement Matching", page_icon="🔎", layout="wide")
 
-if "current_user" not in st.session_state:
-    current_user = login_required()
-else:
-    current_user = st.session_state["current_user"]
-
-# show_user_sidebar()
 require_global_role("CONSULTANT")
 
 init_repository()
