@@ -7,7 +7,6 @@ from services.auth_service import (
     show_user_sidebar,
     require_global_role,
     has_global_role_at_least,
-    current_username,
 )
 
 st.set_page_config(
@@ -21,7 +20,7 @@ if "current_user" not in st.session_state:
 else:
     current_user = st.session_state["current_user"]
 
-show_user_sidebar()
+# show_user_sidebar()
 require_global_role("CONSULTANT")
 
 st.title("🏢 Project Workspace")

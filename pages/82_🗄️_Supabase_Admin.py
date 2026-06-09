@@ -17,7 +17,7 @@ if "current_user" not in st.session_state:
 else:
     current_user = st.session_state["current_user"]
 
-show_user_sidebar()
+# show_user_sidebar()
 require_global_role("ADMIN")
 
 init_repository()

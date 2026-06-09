@@ -113,9 +113,9 @@ def login_required() -> dict:
 
 def logout_button(location: str = "sidebar") -> None:
     """
-    Custom logout button.
+    Logout using streamlit-authenticator so the auth cookie is cleared.
 
-    This avoids streamlit-authenticator LogoutError in multipage Streamlit apps.
+    This should be called only once per app run, ideally from app.py via show_user_sidebar().
     """
 
     authentication_status = st.session_state.get("authentication_status")
@@ -123,19 +123,39 @@ def logout_button(location: str = "sidebar") -> None:
     if authentication_status is not True:
         return
 
-    clicked = st.button(
-        "Logout",
-        key=f"custom_logout_button_{location}",
-    )
+    authenticator = get_authenticator()
 
-    if clicked:
+    try:
+        authenticator.logout(
+            button_name="Logout",
+            location=location,
+            key=f"logout_button_{location}",
+        )
+
+    except TypeError:
+        # Compatibility with older streamlit-authenticator versions
+        try:
+            authenticator.logout("Logout", location, key=f"logout_button_{location}")
+        except TypeError:
+            authenticator.logout("Logout", location)
+
+    except Exception as exc:
+        # Avoid breaking the app during rerun after logout
+        if "User must be logged in" in str(exc):
+            clear_auth_session()
+            if "authenticator" in st.session_state:
+                del st.session_state["authenticator"]
+            st.rerun()
+
+        raise
+
+    # If logout changed auth state during this run, clean app-level state too.
+    if st.session_state.get("authentication_status") is not True:
         clear_auth_session()
 
-        # Also remove authenticator object so it is recreated cleanly.
         if "authenticator" in st.session_state:
             del st.session_state["authenticator"]
 
-        st.success("Logged out.")
         st.rerun()
 
 
@@ -211,6 +231,11 @@ def require_project_role(project_id: str, required_project_role: str) -> None:
 
 
 def clear_auth_session() -> None:
+    """
+    Clear app-level authentication session state.
+    Do not rely on this alone for logout, because it does not clear the auth cookie.
+    """
+
     keys_to_clear = [
         "authentication_status",
         "username",
